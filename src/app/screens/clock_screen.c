@@ -37,29 +37,19 @@ static int wrapped(int value, int low, int count)
 
 WallTime clock_screen_step(WallTime time, ClockField field, int delta)
 {
-    switch (field) {
-    case CLOCK_FIELD_HOUR:
-        time.hour = (uint8_t)wrapped(time.hour + delta, 0, HOURS);
-        break;
-    case CLOCK_FIELD_MINUTE:
-        time.minute = (uint8_t)wrapped(time.minute + delta, 0, MINUTES);
-        break;
-    case CLOCK_FIELD_DAY:
-        time.day =
-            (uint8_t)wrapped(time.day + delta, 1, wall_time_days_in_month(time.year, time.month));
-        break;
-    case CLOCK_FIELD_MONTH:
-        time.month = (uint8_t)wrapped(time.month + delta, 1, MONTHS);
-        break;
-    case CLOCK_FIELD_YEAR:
-        time.year = (uint16_t)wrapped(time.year + delta, WALL_TIME_FIRST_YEAR, YEARS);
-        break;
-    case CLOCK_FIELD_COUNT:
-        break;
-    }
+    int values[CLOCK_FIELD_COUNT] = {time.hour, time.minute, time.day, time.month, time.year};
+    static const uint16_t LOWEST[CLOCK_FIELD_COUNT] = {0, 0, 1, 1, WALL_TIME_FIRST_YEAR};
+    static const uint8_t COUNTS[CLOCK_FIELD_COUNT] = {HOURS, MINUTES, 0, MONTHS, YEARS};
+    int count =
+        field == CLOCK_FIELD_DAY ? wall_time_days_in_month(time.year, time.month) : COUNTS[field];
+    values[field] = wrapped(values[field] + delta, LOWEST[field], count);
+    time = (WallTime){.year = (uint16_t)values[CLOCK_FIELD_YEAR],
+                      .month = (uint8_t)values[CLOCK_FIELD_MONTH],
+                      .day = (uint8_t)values[CLOCK_FIELD_DAY],
+                      .hour = (uint8_t)values[CLOCK_FIELD_HOUR],
+                      .minute = (uint8_t)values[CLOCK_FIELD_MINUTE]};
     uint8_t last = wall_time_days_in_month(time.year, time.month);
     time.day = time.day > last ? last : time.day;
-    time.second = 0;
     return time;
 }
 

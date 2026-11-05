@@ -34,6 +34,8 @@ enum {
     PREFILL_TIMEOUT_MS = 1000,
     RATE_SETTLE_US = 40000,
     HUNDREDTHS_PER_DB = 100,
+    MICROSECONDS_PER_MS = 1000,
+    MILLISECONDS_PER_S = 1000,
     FILL_BUDGET_BYTES = 8192,
     IDLE_SHUTDOWN_MS = 3000,
     AUDIO_CLOCK_MHZ = 200,
@@ -82,6 +84,7 @@ static uint32_t path_rate;
 static bool transferring;
 static uint32_t consumed;
 static uint32_t last_position;
+static uint32_t positioned_us;
 static uint32_t ring_words;
 static bool stopped_waiting;
 static uint32_t stopped_since_ms;
@@ -321,7 +324,17 @@ static void update_consumed(void)
     uint32_t frames = ring_words / WORDS_PER_FRAME;
     uint32_t position =
         dma_loop_position(dmac_source(), ring_address(), ring_words) / WORDS_PER_FRAME;
-    consumed += (position + frames - last_position) % frames;
+    uint32_t moved = (position + frames - last_position) % frames;
+    uint32_t now_us = hal_clock_microseconds();
+    if (engine.state == AUDIO_ENGINE_PLAYING) {
+        uint32_t expected = (now_us - positioned_us) / MICROSECONDS_PER_MS *
+                            audio_engine_rate(&engine) / MILLISECONDS_PER_S;
+        if (expected > moved + frames / 2) {
+            moved += (expected - moved + frames / 2) / frames * frames;
+        }
+    }
+    positioned_us = now_us;
+    consumed += moved;
     last_position = position;
 }
 
@@ -375,6 +388,7 @@ static bool start_transfer(uint32_t words, bool audible)
     ring_words = words;
     consumed = 0;
     last_position = 0;
+    positioned_us = hal_clock_microseconds();
     uint32_t blocks = words / BLOCK_WORDS;
     if (!dma_ring_items(items, blocks, ring_address(), BLOCK_WORDS, (uint32_t)(uintptr_t)items) ||
         !dmac_start_loop(&items[0])) {
@@ -485,6 +499,7 @@ void hal_audio_resume(void)
 {
     ensure_engine();
     if (transferring) {
+        positioned_us = hal_clock_microseconds();
         dmac_resume();
         dac_path_set_muted(false);
     }
