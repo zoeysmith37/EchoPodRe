@@ -31,6 +31,8 @@ enum {
     PWM_RESET = 0x17,
     PWM_RESET_MS = 1,
     PANEL_WAKE_MS = 5,
+    PANEL_SLEEP_SETTLE_MS = 120,
+    FIRST_RAMP_MS = 500,
     KEEP_UP_PIXELS_MASK = 0x1FFF,
     PANEL_SLEEP_IN = 0x10,
     PANEL_SLEEP_OUT = 0x11,
@@ -228,9 +230,12 @@ void board_backlight_full(void)
     drive_backlight(true);
 }
 
+static uint32_t ramp_ms;
+
 static void start_fade_in(void)
 {
     ramping = true;
+    ramp_ms = ramp_ms == 0 ? FIRST_RAMP_MS : BACKLIGHT_RAMP_MS;
     ramp_started_ms = hal_clock_milliseconds();
     run_pwm(backlight_pwm(board_pclk_hz(), backlight_ramp_percent(0, 0)));
 }
@@ -240,7 +245,8 @@ void board_display_service(void)
     if (!ramping) {
         return;
     }
-    uint32_t elapsed_ms = hal_clock_milliseconds() - ramp_started_ms;
+    uint32_t elapsed_ms =
+        (hal_clock_milliseconds() - ramp_started_ms) * BACKLIGHT_RAMP_MS / ramp_ms;
     if (elapsed_ms >= BACKLIGHT_RAMP_MS || !pwm_running) {
         ramping = false;
         apply_backlight();
@@ -293,6 +299,15 @@ void hal_display_present(void)
 {
 }
 
+static uint32_t panel_changed_ms;
+
+static void settle_panel(void)
+{
+    while (hal_clock_milliseconds() - panel_changed_ms < PANEL_SLEEP_SETTLE_MS) {
+        board_audio_keep_up();
+    }
+}
+
 void hal_display_set_power(bool on)
 {
     board_start_record_step(on ? HAL_START_STEP_BACKLIGHT_ON : HAL_START_STEP_BACKLIGHT_OFF);
@@ -300,7 +315,9 @@ void hal_display_set_power(bool on)
     backlight_on = on;
     ramping = false;
     if (on && !was_on) {
+        settle_panel();
         bus_command(NULL, PANEL_SLEEP_OUT);
+        panel_changed_ms = hal_clock_milliseconds();
         board_delay_ms(PANEL_WAKE_MS);
         bus_command(NULL, PANEL_DISPLAY_ON);
         start_fade_in();
@@ -309,7 +326,9 @@ void hal_display_set_power(bool on)
     }
     if (was_on && !on) {
         bus_command(NULL, PANEL_DISPLAY_OFF);
+        settle_panel();
         bus_command(NULL, PANEL_SLEEP_IN);
+        panel_changed_ms = hal_clock_milliseconds();
     }
     board_start_record_step_done();
 }

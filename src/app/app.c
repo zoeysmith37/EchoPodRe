@@ -162,7 +162,7 @@ static const uint32_t SCREEN_ON_CLOCK_MHZ = 200;
 static const uint32_t IDLE_CLOCK_MHZ = 96;
 static const uint32_t LIGHT_RATE_HZ = 44100;
 static const uint32_t PLAYING_SWITCH_GAP_MS = 1000;
-static const FadeTiming GOODBYE_TIMING = {.fade_ms = 200, .hold_ms = 100, .rising = false};
+static const FadeTiming GOODBYE_TIMING = {.fade_ms = 600, .hold_ms = 900, .rising = false};
 static const char SPLASH_TEXT[] = "EchoPod";
 static const char GOODBYE_TEXT[] = "Goodbye";
 static Color strip_pixels[HAL_DISPLAY_WIDTH * STRIP_HEIGHT];
@@ -412,9 +412,11 @@ static void shut_down(const char *text)
 {
     app.goodbye_text = text;
     save_session();
+    power_policy_wake(&app.power, app.now_ms);
     if (!app.display_on) {
-        finish_shut_down();
-        return;
+        app.display_on = true;
+        app.light_after_frame = true;
+        app.frame_stable = false;
     }
     fade_start(&app.goodbye, app.now_ms, GOODBYE_TIMING);
     app.saying_goodbye = true;
