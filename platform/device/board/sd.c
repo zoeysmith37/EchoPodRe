@@ -115,6 +115,7 @@ bool sd_read(void *context, uint32_t lba, uint32_t count, void *buffer)
     if (!ready || count == 0 || lba >= card.sector_count || count > card.sector_count - lba) {
         return false;
     }
+    board_audio_keep_up();
     return mmc_read_blocks(&SD_HOST, sd_card_address(&card, lba), count,
                            sd_card_rca_argument(&card), buffer);
 }

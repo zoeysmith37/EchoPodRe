@@ -17,8 +17,6 @@ typedef struct FrameBreakdown {
     uint32_t update_us;
     uint32_t draw_us;
     uint32_t send_us;
-    uint32_t slow_us;
-    char slow_phase;
 } FrameBreakdown;
 
 Rect frame_overlay_area(const Theme *theme);

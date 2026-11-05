@@ -31,6 +31,7 @@ enum {
     PWM_RESET = 0x17,
     PWM_RESET_MS = 1,
     PANEL_WAKE_MS = 5,
+    KEEP_UP_PIXELS_MASK = 0x1FFF,
     PANEL_SLEEP_IN = 0x10,
     PANEL_SLEEP_OUT = 0x11,
     PANEL_DISPLAY_OFF = 0x28,
@@ -80,6 +81,9 @@ static void bus_pixels(void *context, const uint16_t *pixels, uint32_t count)
     volatile uint32_t *port = register_at(GPIO0_BASE + GPIO_DATA);
     uint32_t base = panel_bus_word(port_shadow, 0, true);
     for (uint32_t index = 0; index < count; index++) {
+        if ((index & KEEP_UP_PIXELS_MASK) == KEEP_UP_PIXELS_MASK) {
+            board_audio_keep_up();
+        }
         uint32_t pixel = pixels[index];
         uint32_t high = base | (pixel >> 8) << PANEL_BUS_DATA_SHIFT;
         uint32_t low = base | (pixel & 0xFFu) << PANEL_BUS_DATA_SHIFT;

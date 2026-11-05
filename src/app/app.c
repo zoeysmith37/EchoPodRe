@@ -666,10 +666,11 @@ static void draw_frame(void *context, Canvas *canvas)
             .update_us = frame_stats_average_us(&state->update_stats),
             .draw_us = frame_stats_average_us(&state->draw_stats),
             .send_us = frame_stats_average_us(&state->send_stats),
-            .slow_us = app.slow_us,
-            .slow_phase = app.slow_phase,
         };
-        frame_overlay_draw(canvas, current_theme(), breakdown, hal_audio_stats());
+        HalAudioStats audio = hal_audio_stats();
+        audio.slow_us = app.slow_us;
+        audio.slow_phase = app.slow_phase;
+        frame_overlay_draw(canvas, current_theme(), breakdown, audio);
     }
 }
 
