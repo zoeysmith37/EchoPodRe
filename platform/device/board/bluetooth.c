@@ -43,7 +43,8 @@ enum {
     FIFO_MODE_UNIT = 16,
     TX_WAIT_POLLS = 100000,
     RX_BYTES_PER_SERVICE = 256,
-    ROUTE_SETTLE_MS = 500
+    ROUTE_SETTLE_MS = 500,
+    MODULE_REST_MS = 500
 };
 
 static const GpioPin MODULE_POWER = {2, 7};
@@ -58,6 +59,8 @@ static bool powered;
 static bool routed;
 static uint32_t rerouted_ms;
 static bool matched_stock;
+static bool waiting_to_power;
+static uint32_t off_since_ms;
 
 static void uart_write(uint32_t offset, uint32_t value)
 {
@@ -82,6 +85,12 @@ static void pins_off(void)
 void board_bluetooth_off(void)
 {
     pins_off();
+    off_since_ms = hal_clock_milliseconds();
+}
+
+static bool rested(void)
+{
+    return hal_clock_milliseconds() - off_since_ms >= MODULE_REST_MS;
 }
 
 static void uart_clock_on(void)
@@ -128,6 +137,7 @@ static uint16_t fifo_depth(void)
 
 static void power_on(void)
 {
+    waiting_to_power = false;
     pins_off();
     uart_open();
     gpio_output(MODULE_POWER, true);
@@ -188,6 +198,10 @@ static void follow_stream(void)
 
 static void power_off(void)
 {
+    if (powered) {
+        off_since_ms = hal_clock_milliseconds();
+    }
+    waiting_to_power = false;
     pins_off();
     powered = false;
     if (routed) {
@@ -198,7 +212,15 @@ static void power_off(void)
 void hal_bluetooth_set_power(bool on)
 {
     if (on) {
-        power_on();
+        if (powered || waiting_to_power) {
+            return;
+        }
+        if (rested()) {
+            power_on();
+            return;
+        }
+        waiting_to_power = true;
+        bt_module_power_on(&module, hal_clock_milliseconds());
         return;
     }
     power_off();
@@ -273,6 +295,9 @@ static void receive(uint32_t now_ms)
 
 void hal_bluetooth_service(void)
 {
+    if (waiting_to_power && rested()) {
+        power_on();
+    }
     if (!powered) {
         return;
     }

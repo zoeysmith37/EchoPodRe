@@ -321,6 +321,27 @@ static void core_1_waits_while_its_slots_are_full(void)
     interface.close(interface.context);
 }
 
+static void core_1_rests_only_when_there_is_nothing_to_do(void)
+{
+    start(BIG_RING_BYTES);
+    CHECK(core1_stream_resting(&stream));
+    AudioTrackInfo info;
+    CHECK(interface.open(interface.context, "fixed_16_mono", 0, &info));
+    CHECK(!core1_stream_resting(&stream));
+    AudioFrame frame;
+    CHECK_EQUAL(AUDIO_FRAME_READY, next_frame(&frame));
+    for (int round = 0; round < 20; round++) {
+        interface.next(interface.context, &frame);
+        core1_stream_step(&stream);
+    }
+    CHECK(core1_stream_resting(&stream));
+    interface.release(interface.context);
+    CHECK(!core1_stream_resting(&stream));
+    interface.close(interface.context);
+    core1_stream_step(&stream);
+    CHECK(core1_stream_resting(&stream));
+}
+
 static void reopening_part_way_drops_the_old_frames(void)
 {
     start(BIG_RING_BYTES);
@@ -814,6 +835,7 @@ int main(void)
         TEST_CASE(a_mono_track_plays_its_channel_on_both_sides),
         TEST_CASE(a_ring_smaller_than_the_track_wraps_and_stays_exact),
         TEST_CASE(core_1_waits_while_its_slots_are_full),
+        TEST_CASE(core_1_rests_only_when_there_is_nothing_to_do),
         TEST_CASE(reopening_part_way_drops_the_old_frames),
         TEST_CASE(closing_idles_core_1_and_closes_the_file),
         TEST_CASE(a_missing_track_does_not_start_core_1),

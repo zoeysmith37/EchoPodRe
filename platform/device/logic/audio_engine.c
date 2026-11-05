@@ -12,7 +12,8 @@ enum {
     SAMPLE_MIN = -8388608,
     MILLISECONDS_PER_SECOND = 1000,
     STEP_GAIN_Q16 = 58409,
-    CHUNK_FRAMES = 32
+    CHUNK_FRAMES = 32,
+    SILENCE_AHEAD_FRAMES = 2048
 };
 
 static const uint32_t SUPPORTED_RATES[] = {44100, 48000, 88200, 96000, 176400, 192000};
@@ -135,6 +136,7 @@ static void reset_positions(AudioEngine *engine)
     engine->ended = false;
     engine->end_at = 0;
     engine->rate_pending = false;
+    engine->quiet_to = 0;
 }
 
 static bool start_track(AudioEngine *engine, const char *path, uint32_t start_ms, uint32_t token)
@@ -306,7 +308,12 @@ static void copy_pending(AudioEngine *engine)
     while (engine->pending_frames > 0 && free_space(engine) > 0) {
         uint32_t count = smaller(smaller(engine->pending_frames, free_space(engine)), CHUNK_FRAMES);
         convert_chunk(engine, chunk, count);
-        if (equalizer_active(&engine->equalizer) && !engine->frame.equalized) {
+        bool core0 = equalizer_active(&engine->equalizer) && !engine->frame.equalized;
+        if (core0 && !engine->core0_equalized) {
+            equalizer_clear_history(&engine->equalizer);
+        }
+        engine->core0_equalized = core0;
+        if (core0) {
             equalizer_process(&engine->equalizer, chunk, count);
         }
         write_chunk(engine, chunk, count);
@@ -397,10 +404,34 @@ void audio_engine_observe(AudioEngine *engine, uint32_t consumed)
     }
 }
 
+static void quiet_ahead(AudioEngine *engine)
+{
+    uint32_t frames = ring_frames(engine);
+    uint32_t limit = engine->consumed + frames;
+    uint32_t target = engine->produced + SILENCE_AHEAD_FRAMES;
+    if ((int32_t)(target - limit) > 0) {
+        target = limit;
+    }
+    if ((int32_t)(target - (engine->produced + frames)) > 0) {
+        target = engine->produced + frames;
+    }
+    uint32_t from =
+        (int32_t)(engine->quiet_to - engine->produced) > 0 ? engine->quiet_to : engine->produced;
+    for (uint32_t frame = from; (int32_t)(target - frame) > 0; frame++) {
+        uint32_t *slot = &engine->config.ring[WORDS_PER_FRAME * (frame % frames)];
+        slot[0] = 0;
+        slot[1] = 0;
+    }
+    if ((int32_t)(target - from) > 0) {
+        engine->quiet_to = target;
+    }
+}
+
 void audio_engine_pump(AudioEngine *engine, uint32_t consumed)
 {
     audio_engine_observe(engine, consumed);
     if (engine->rate_pending) {
+        quiet_ahead(engine);
         return;
     }
     copy_pending(engine);
@@ -415,6 +446,7 @@ void audio_engine_pump(AudioEngine *engine, uint32_t consumed)
             write_frame(engine, 0, 0);
         }
     }
+    quiet_ahead(engine);
 }
 
 bool audio_engine_wants_rate(const AudioEngine *engine, uint32_t *rate)

@@ -18,7 +18,8 @@ enum {
     HOURS = 24,
     MINUTES = 60,
     MONTHS = 12,
-    YEARS = WALL_TIME_LAST_YEAR - WALL_TIME_FIRST_YEAR + 1
+    YEARS = WALL_TIME_LAST_YEAR - WALL_TIME_FIRST_YEAR + 1,
+    SUMMARY_PERIOD_MS = 1000
 };
 
 static const SoftKeys CLOCK_KEYS = {{
@@ -206,12 +207,20 @@ const char *clock_screen_summary(const void *context)
 {
     (void)context;
     static char summary[WALL_TIME_TEXT_CAPACITY];
-    WallTime now;
-    if (!hal_wall_clock_read(&now)) {
-        return i18n_text(STR_CLOCK_NOT_SET);
+    static bool known;
+    static bool read_once;
+    static uint32_t read_ms;
+    uint32_t now_ms = hal_clock_milliseconds();
+    if (!read_once || now_ms - read_ms >= SUMMARY_PERIOD_MS) {
+        WallTime now;
+        read_once = true;
+        read_ms = now_ms;
+        known = hal_wall_clock_read(&now);
+        if (known) {
+            wall_time_clock_text(now, summary, sizeof summary);
+        }
     }
-    wall_time_clock_text(now, summary, sizeof summary);
-    return summary;
+    return known ? summary : i18n_text(STR_CLOCK_NOT_SET);
 }
 
 Screen *clock_screen_init(ClockScreen *clock, const Theme *theme, Toast *toast)

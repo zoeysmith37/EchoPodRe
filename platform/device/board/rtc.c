@@ -55,6 +55,7 @@ enum {
 static const GpioPin RTC_PINS[2] = {{2, 12}, {2, 13}};
 static bool started;
 static uint8_t failures;
+static uint32_t pin_functions[2];
 
 static bool wait_pending(uint32_t bits)
 {
@@ -73,6 +74,8 @@ static void start_bus(void)
         return;
     }
     started = true;
+    pin_functions[0] = gpio_function(RTC_PINS[0]);
+    pin_functions[1] = gpio_function(RTC_PINS[1]);
     cru_gate(GATE_I2C1, true);
     gpio_mux(RTC_PINS[0], PIN_FUNCTION_I2C1C);
     gpio_mux(RTC_PINS[1], PIN_FUNCTION_I2C1C);
@@ -147,9 +150,21 @@ static bool receive(uint8_t *bytes, uint32_t count)
     return end() && received;
 }
 
+static void release_bus(void)
+{
+    register_write(RTC_CON, 0);
+    gpio_mux(RTC_PINS[0], pin_functions[0]);
+    gpio_mux(RTC_PINS[1], pin_functions[1]);
+    cru_reset(RESET_I2C1, true);
+    cru_gate(GATE_I2C1, false);
+}
+
 static bool settle(bool worked)
 {
     failures = worked ? 0 : (uint8_t)(failures + 1);
+    if (failures >= FAILURES_BEFORE_GIVING_UP) {
+        release_bus();
+    }
     return worked;
 }
 

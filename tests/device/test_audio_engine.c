@@ -325,6 +325,46 @@ static void a_next_track_at_another_rate_waits_for_the_ring_to_drain(void)
     CHECK_EQUAL(96000u, audio_engine_rate(&engine));
 }
 
+static void a_late_rate_change_plays_silence_not_old_audio(void)
+{
+    start_engine();
+    for (uint32_t index = 0; index < RING_WORDS; index++) {
+        ring[index] = 0xABCDEF00u;
+    }
+    CHECK(audio_engine_play(&engine, "odd_blocks_16", 0, 3));
+    audio_engine_queue_next(&engine, "lpc_24_96k_stereo", 4);
+    pump_until_full(0);
+    audio_engine_pump(&engine, 2500);
+    for (uint32_t frame = 3001; frame < 3001 + 2048; frame++) {
+        CHECK_EQUAL(0u, ring[2 * frame]);
+        CHECK_EQUAL(0u, ring[2 * frame + 1]);
+    }
+    CHECK(ring_holds("odd_blocks_16", 2500, 2500, 501, 16));
+}
+
+static void core_0_starts_its_equalizer_afresh_after_core_1_frames(void)
+{
+    start_scripted_engine(0, 1);
+    use_a_cut_at_one_kilohertz();
+    CHECK(audio_engine_play(&engine, "scripted", 0, 1));
+    pump_until_full(0);
+    uint32_t fresh[32];
+    for (uint32_t index = 0; index < 32; index++) {
+        fresh[index] = ring[index];
+    }
+    start_scripted_engine(0, 3);
+    use_a_cut_at_one_kilohertz();
+    CHECK(audio_engine_play(&engine, "scripted", 0, 1));
+    audio_engine_pump(&engine, 0);
+    scripted.equalized = true;
+    audio_engine_pump(&engine, 0);
+    scripted.equalized = false;
+    pump_until_full(0);
+    for (uint32_t index = 0; index < 32; index++) {
+        CHECK_EQUAL(fresh[index], ring[64 + index]);
+    }
+}
+
 static void starting_part_way_skips_to_that_sample(void)
 {
     start_engine();
@@ -526,6 +566,8 @@ int main(void)
         TEST_CASE(the_status_describes_the_playing_tracks_stream),
         TEST_CASE(the_stream_description_follows_the_audio_into_the_next_track),
         TEST_CASE(a_next_track_at_another_rate_waits_for_the_ring_to_drain),
+        TEST_CASE(a_late_rate_change_plays_silence_not_old_audio),
+        TEST_CASE(core_0_starts_its_equalizer_afresh_after_core_1_frames),
         TEST_CASE(starting_part_way_skips_to_that_sample),
         TEST_CASE(seeking_restarts_the_ring_at_the_new_place),
         TEST_CASE(volume_scales_the_samples),

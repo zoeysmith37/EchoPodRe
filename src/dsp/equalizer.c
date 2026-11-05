@@ -110,6 +110,16 @@ static void process_channel(Equalizer *equalizer, int32_t (*histories)[EQUALIZER
     to_samples(run);
 }
 
+void equalizer_clear_history(Equalizer *equalizer)
+{
+    for (int band = 0; band < EQUALIZER_MAX_BANDS; band++) {
+        for (int index = 0; index < EQUALIZER_HISTORY; index++) {
+            equalizer->left[band][index] = 0;
+            equalizer->right[band][index] = 0;
+        }
+    }
+}
+
 bool equalizer_active(const Equalizer *equalizer)
 {
     return equalizer->stage_count > 0;

@@ -82,9 +82,18 @@ static void leaving_untouched_writes_nothing(void)
     CHECK(fake_hal_wall_clock().year == 2030);
 }
 
+static uint32_t later_ms = NOW_MS;
+
+static void move_on(void)
+{
+    later_ms += 5000;
+    fake_hal_set_milliseconds(later_ms);
+}
+
 static void a_missing_chip_starts_at_a_default_and_reads_not_set(void)
 {
     fake_hal_reset();
+    move_on();
     fake_hal_set_wall_clock(false, (WallTime){0});
     open_clock();
     CHECK(clock.time.year == 2026 && clock.time.month == 1 && clock.time.day == 1);
@@ -94,9 +103,23 @@ static void a_missing_chip_starts_at_a_default_and_reads_not_set(void)
 static void the_summary_reads_hours_and_minutes(void)
 {
     fake_hal_reset();
+    move_on();
     fake_hal_set_wall_clock(true,
                             (WallTime){.year = 2026, .month = 3, .day = 4, .hour = 9, .minute = 5});
     CHECK(strcmp("09:05", clock_screen_summary(&clock)) == 0);
+}
+
+static void the_summary_reads_the_chip_at_most_once_a_second(void)
+{
+    fake_hal_reset();
+    move_on();
+    fake_hal_set_wall_clock(true, (WallTime){.year = 2026, .month = 3, .day = 4, .hour = 9});
+    clock_screen_summary(&clock);
+    int reads = fake_hal_wall_clock_reads();
+    for (int frame = 0; frame < 30; frame++) {
+        clock_screen_summary(&clock);
+    }
+    CHECK_EQUAL(reads, fake_hal_wall_clock_reads());
 }
 
 int main(void)
@@ -109,6 +132,7 @@ int main(void)
         TEST_CASE(leaving_untouched_writes_nothing),
         TEST_CASE(a_missing_chip_starts_at_a_default_and_reads_not_set),
         TEST_CASE(the_summary_reads_hours_and_minutes),
+        TEST_CASE(the_summary_reads_the_chip_at_most_once_a_second),
     };
     return test_run_all(cases, TEST_CASE_COUNT(cases));
 }

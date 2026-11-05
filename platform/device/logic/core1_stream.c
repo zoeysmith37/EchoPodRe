@@ -313,6 +313,19 @@ bool core1_stream_step(Core1Stream *stream)
     return true;
 }
 
+bool core1_stream_resting(const Core1Stream *stream)
+{
+    volatile StreamControl *control = stream->region.control;
+    uint32_t generation = control->generation;
+    if (generation != stream->generation) {
+        return false;
+    }
+    if (generation == 0 || stream->finished) {
+        return true;
+    }
+    return control->slots[stream->slot].state != STREAM_SLOT_EMPTY;
+}
+
 void core1_source_init(Core1Source *source, StreamRegion region, FlacFileOpener files,
                        FlacDecoder *decoder, uint32_t fill_budget)
 {
@@ -461,7 +474,7 @@ static AudioFrameResult next_frame(void *context, AudioFrame *frame)
             continue;
         }
         uint32_t skip = from - first;
-        int32_t (*channels)[FLAC_MAX_BLOCK] = source->region.samples[source->slot];
+        int32_t(*channels)[FLAC_MAX_BLOCK] = source->region.samples[source->slot];
         *frame = (AudioFrame){
             .left = channels[0] + skip,
             .right = channels[source->channels > 1 ? 1 : 0] + skip,

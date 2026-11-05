@@ -4,6 +4,7 @@
 #include "board.h"
 #include "core/i18n.h"
 #include "device/battery_gauge.h"
+#include "hal/bluetooth.h"
 #include "hal/clock.h"
 #include "hal/power.h"
 #include "hal/system.h"
@@ -20,7 +21,8 @@ enum {
     HOST_WAIT_MS = 3000,
     EMPTY_NOTICE_MS = 2000,
     CARD_POLL_MS = 500,
-    CARD_SETTLE_POLLS = 2
+    CARD_SETTLE_POLLS = 2,
+    DARK_SLEEP_TICKS = 4
 };
 
 typedef enum UsbState {
@@ -207,7 +209,15 @@ static void check_card(void)
 
 static void sleep_while_idle(void)
 {
-    if (!board_display_lit() || app_idle()) {
+    if (board_display_lit()) {
+        if (app_idle()) {
+            __asm__ volatile("wfi" ::: "memory");
+        }
+        return;
+    }
+    bool listening = hal_bluetooth_status()->state != HAL_BLUETOOTH_OFF;
+    int ticks = listening ? 1 : DARK_SLEEP_TICKS;
+    for (int tick = 0; tick < ticks; tick++) {
         __asm__ volatile("wfi" ::: "memory");
     }
 }

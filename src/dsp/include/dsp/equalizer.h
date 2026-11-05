@@ -50,6 +50,7 @@ void equalizer_init(Equalizer *equalizer);
 void equalizer_set_curve(Equalizer *equalizer, const EqualizerCurve *curve);
 void equalizer_set_rate(Equalizer *equalizer, uint32_t rate);
 bool equalizer_active(const Equalizer *equalizer);
+void equalizer_clear_history(Equalizer *equalizer);
 void equalizer_process(Equalizer *equalizer, int32_t *frames, uint32_t count);
 void equalizer_process_block(Equalizer *equalizer, EqualizerBlock block);
 int equalizer_preamp_db(const EqualizerCurve *curve, uint32_t rate);

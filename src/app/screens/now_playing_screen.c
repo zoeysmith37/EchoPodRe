@@ -424,7 +424,7 @@ static bool showing(const NowPlayingScreen *now_playing, NowPlayingFeedback feed
 
 static void follow_spectrum(NowPlayingScreen *now_playing)
 {
-    static int16_t samples[SPECTRUM_WINDOW];
+    int16_t samples[SPECTRUM_WINDOW];
     uint8_t levels[SPECTRUM_BANDS] = {0};
     bool playing = now_playing->status.state == PLAYER_PLAYING;
     if (playing && hal_audio_peek(samples, SPECTRUM_WINDOW)) {

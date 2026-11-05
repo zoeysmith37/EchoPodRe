@@ -124,6 +124,7 @@ void core1_stream_set_clock(Core1Stream *stream, uint32_t (*ticks)(void), uint32
 void core1_stream_set_equalizer(Core1Stream *stream, Equalizer *equalizer,
                                 volatile Core1EqualizerShare *share);
 bool core1_stream_step(Core1Stream *stream);
+bool core1_stream_resting(const Core1Stream *stream);
 
 typedef struct Core1Source {
     StreamRegion region;
