@@ -16,12 +16,20 @@ enum {
     COVER_TOP = 26,
     COVER_SIDE = 88,
     COVER_GAP = 10,
-    PLACEHOLDER_TILE_ALPHA = 5,
-    PLACEHOLDER_GROOVE_ALPHA = 9,
-    PLACEHOLDER_RIM = 5,
-    PLACEHOLDER_LABEL = 13,
-    PLACEHOLDER_HOLE = 2,
-    PLACEHOLDER_GROOVE_STEP = 3,
+    PLACEHOLDER_WASH = 4,
+    NOTE_GRID = 88,
+    NOTE_HEAD_X = 37,
+    NOTE_HEAD_Y = 61,
+    NOTE_HEAD_RX = 12,
+    NOTE_HEAD_RY = 9,
+    NOTE_TILT_COS = 15,
+    NOTE_TILT_SIN = 6,
+    NOTE_TILT_SCALE = 16,
+    NOTE_STEM_LEFT = 45,
+    NOTE_STEM_RIGHT = 49,
+    NOTE_TOP = 20,
+    NOTE_FLAG_LENGTH = 15,
+    NOTE_FLAG_DEPTH = 9,
     TITLE_TOP = 24,
     ARTIST_TOP = 44,
     ALBUM_TOP = 62,
@@ -550,40 +558,42 @@ static Rect column_area(const NowPlayingScreen *now_playing, int top, int height
     return (Rect){left, top, text_right(now_playing) - left, height};
 }
 
-static int whole_root(int square)
+static bool in_note(int x, int y)
 {
-    int root = 0;
-    while ((root + 1) * (root + 1) <= square) {
-        root++;
+    int dx = x - NOTE_HEAD_X;
+    int dy = y - NOTE_HEAD_Y;
+    int64_t along = NOTE_TILT_COS * dx - NOTE_TILT_SIN * dy;
+    int64_t across = NOTE_TILT_SIN * dx + NOTE_TILT_COS * dy;
+    int64_t wide = NOTE_TILT_SCALE * NOTE_HEAD_RX;
+    int64_t tall = NOTE_TILT_SCALE * NOTE_HEAD_RY;
+    if (along * along * tall * tall + across * across * wide * wide <= wide * wide * tall * tall) {
+        return true;
     }
-    return root;
+    bool stem = x >= NOTE_STEM_LEFT && x < NOTE_STEM_RIGHT && y >= NOTE_TOP && y <= NOTE_HEAD_Y;
+    int out = x - NOTE_STEM_RIGHT;
+    bool flag = out >= 0 && out < NOTE_FLAG_LENGTH && y >= NOTE_TOP + out * 6 / 10 &&
+                y <= NOTE_TOP + NOTE_FLAG_DEPTH + out * 12 / 10;
+    return stem || flag;
 }
 
 static void draw_placeholder(const Theme *theme, Canvas *canvas, Layout layout)
 {
     int size = layout.cover_size;
-    Color tile =
-        color_blend(theme->colors.background, theme->colors.text_tertiary, PLACEHOLDER_TILE_ALPHA);
-    Color groove = color_blend(theme->colors.background, theme->colors.text_tertiary,
-                               PLACEHOLDER_GROOVE_ALPHA);
-    int disc = size / 2 - PLACEHOLDER_RIM;
+    Color white = COLOR_RGB(255, 255, 255);
+    Color warm = COLOR_RGB(255, 120, 150);
+    Color accent = theme->colors.value;
+    Color first = color_blend(white, warm, PLACEHOLDER_WASH);
+    Color last = color_blend(white, accent, PLACEHOLDER_WASH);
     for (int y = 0; y < size; y++) {
         for (int x = 0; x < size; x++) {
-            int radius = whole_root((2 * x + 1 - size) * (2 * x + 1 - size) +
-                                    (2 * y + 1 - size) * (2 * y + 1 - size)) /
-                         2;
-            Color color = tile;
-            if (radius < PLACEHOLDER_HOLE) {
-                color = tile;
-            } else if (radius < PLACEHOLDER_LABEL) {
-                color = theme->colors.value;
-            } else if (radius < disc) {
-                bool ring = radius > PLACEHOLDER_LABEL + 2 && radius < disc - 2 &&
-                            radius % PLACEHOLDER_GROOVE_STEP == 0;
-                color = ring ? groove : theme->colors.background;
-            }
+            int u = x * NOTE_GRID / size;
+            int v = y * NOTE_GRID / size;
+            uint8_t across = (uint8_t)((x + y) * COLOR_ALPHA_OPAQUE / (2 * size - 2));
+            uint8_t down = (uint8_t)(v * COLOR_ALPHA_OPAQUE / NOTE_GRID);
+            Color color =
+                in_note(u, v) ? color_blend(warm, accent, down) : color_blend(first, last, across);
             canvas_blend_pixel(canvas, (Point){layout.cover_left + x, layout.cover_top + y}, color,
-                               255);
+                               COLOR_ALPHA_OPAQUE);
         }
     }
 }

@@ -1676,7 +1676,7 @@ static void the_visualiser_rests_while_the_screen_is_off(void)
     CHECK_EQUAL(peeks, fake_hal_audio_peek_count());
 }
 
-static void now_playing_without_a_cover_shows_a_record(void)
+static void now_playing_without_a_cover_shows_a_note(void)
 {
     start_app_with_library();
     open_music_entry(MUSIC_ALBUMS_INDEX);
@@ -1686,9 +1686,9 @@ static void now_playing_without_a_cover_shows_a_record(void)
     wait_ms(SLIDE_DURATION_MS);
     step();
     CHECK(title_is("Now Playing"));
+    int left = HAL_DISPLAY_WIDTH - DEFAULT_THEME.metrics.padding - 88;
     CHECK(DEFAULT_THEME.colors.background != cover_probe());
-    CHECK_EQUAL(DEFAULT_THEME.colors.value,
-                fake_hal_pixel(HAL_DISPLAY_WIDTH - DEFAULT_THEME.metrics.padding - 44, 78));
+    CHECK(fake_hal_pixel(left + 37, 26 + 61) != fake_hal_pixel(left + 2, 26 + 2));
 }
 
 static void an_unchanged_frame_sends_no_pixels(void)
@@ -1969,7 +1969,7 @@ int main(void)
         TEST_CASE(the_title_bar_clock_reads_the_chip_once_a_minute),
         TEST_CASE(replay_gain_starts_on_for_albums),
         TEST_CASE(the_visualiser_rests_while_the_screen_is_off),
-        TEST_CASE(now_playing_without_a_cover_shows_a_record),
+        TEST_CASE(now_playing_without_a_cover_shows_a_note),
         TEST_CASE(now_playing_keys_control_the_player),
         TEST_CASE(lists_still_move_as_soon_as_a_volume_key_goes_down),
         TEST_CASE(the_home_menu_shows_now_playing_last_once_a_track_is_loaded),
