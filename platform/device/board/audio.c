@@ -91,6 +91,7 @@ static uint8_t volume_level;
 static uint8_t extra_attenuation;
 static void (*stream_service)(void);
 static bool volume_set;
+static bool volume_routed;
 static HalAudioOutput output_setting;
 static uint32_t last_jack_poll_ms;
 static HalAudioStats stats;
@@ -772,6 +773,10 @@ static void poll_jack(void)
 void hal_audio_service(void)
 {
     poll_jack();
+    if (board_bluetooth_routed() != volume_routed) {
+        volume_routed = !volume_routed;
+        apply_volume();
+    }
     if ((transferring || tone_active) && dac_path_take_underrun()) {
         stats.output_underruns++;
     }
@@ -897,6 +902,22 @@ void board_audio_shut_down(void)
 uint8_t board_audio_volume_level(void)
 {
     return volume_level;
+}
+
+void board_audio_keep_up(void)
+{
+    static bool keeping;
+    bool decoded_ahead = using_core1 && (source_kind == SOURCE_FLAC || source_kind == SOURCE_MP3);
+    if (keeping || !decoded_ahead || !engine_ready || !transferring || tone_active ||
+        stream_service != NULL) {
+        return;
+    }
+    keeping = true;
+    core1_source.hold_reads = true;
+    update_consumed();
+    audio_engine_top_up(&engine, consumed);
+    core1_source.hold_reads = false;
+    keeping = false;
 }
 
 void board_audio_set_attenuation(uint8_t steps)

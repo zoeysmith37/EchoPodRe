@@ -56,6 +56,7 @@ void board_audio_after_clock_change(void);
 void board_audio_shut_down(void);
 uint8_t board_audio_volume_level(void);
 void board_audio_set_attenuation(uint8_t steps);
+void board_audio_keep_up(void);
 bool board_audio_stream_open(uint32_t rate, void (*service)(void));
 uint32_t *board_audio_stream_ring(uint32_t *frames);
 bool board_audio_stream_play(void);

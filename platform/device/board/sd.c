@@ -144,6 +144,7 @@ static bool wait_for_transfer_state(void)
     uint32_t words[4] = {0, 0, 0, 0};
     SdCommand status = {CMD_SEND_STATUS, sd_card_rca_argument(&card), SD_RESPONSE_SHORT, false};
     for (int attempt = 0; attempt < STATUS_TRIES; attempt++) {
+        board_audio_keep_up();
         if (mmc_command(&SD_HOST, status, words) && (words[0] & STATUS_READY_FOR_DATA) != 0 &&
             ((words[0] >> STATUS_STATE_SHIFT) & STATUS_STATE_MASK) == STATE_TRANSFER) {
             return true;

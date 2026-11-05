@@ -407,6 +407,20 @@ static void each_track_plays_at_its_own_gain(void)
     }
 }
 
+static void a_top_up_copies_ready_frames_but_leaves_the_track_end_to_the_pump(void)
+{
+    start_scripted_engine(0, 2);
+    audio_engine_queue_next(&engine, "scripted", 2);
+    CHECK(audio_engine_play(&engine, "scripted", 0, 1));
+    audio_engine_top_up(&engine, 0);
+    CHECK_EQUAL(32u, audio_engine_stats(&engine).frames * 16u);
+    CHECK(frame_is(16, scripted.left[0], scripted.right[0], 16));
+    CHECK_EQUAL(0, scripted.closes);
+    CHECK_EQUAL(1u, audio_engine_status(&engine).token);
+    audio_engine_pump(&engine, 0);
+    CHECK_EQUAL(1, scripted.closes);
+}
+
 static void starting_part_way_skips_to_that_sample(void)
 {
     start_engine();
@@ -612,6 +626,7 @@ int main(void)
         TEST_CASE(core_0_starts_its_equalizer_afresh_after_core_1_frames),
         TEST_CASE(a_lead_in_puts_silence_before_the_track),
         TEST_CASE(each_track_plays_at_its_own_gain),
+        TEST_CASE(a_top_up_copies_ready_frames_but_leaves_the_track_end_to_the_pump),
         TEST_CASE(starting_part_way_skips_to_that_sample),
         TEST_CASE(seeking_restarts_the_ring_at_the_new_place),
         TEST_CASE(volume_scales_the_samples),

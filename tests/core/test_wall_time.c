@@ -21,15 +21,6 @@ static void a_time_survives_the_round_trip_through_the_chip(void)
     CHECK(memcmp(&TEATIME, &read, sizeof read) == 0);
 }
 
-static void the_weekday_is_worked_out_from_the_date(void)
-{
-    uint8_t registers[WALL_TIME_RTC_BYTES];
-    wall_time_to_rtc(TEATIME, registers);
-    CHECK_EQUAL(4, registers[4]);
-    wall_time_to_rtc((WallTime){.year = 2000, .month = 1, .day = 1}, registers);
-    CHECK_EQUAL(6, registers[4]);
-}
-
 static void a_chip_that_lost_power_has_no_time(void)
 {
     uint8_t registers[WALL_TIME_RTC_BYTES];
@@ -76,7 +67,6 @@ int main(void)
 {
     static const TestCase cases[] = {
         TEST_CASE(a_time_survives_the_round_trip_through_the_chip),
-        TEST_CASE(the_weekday_is_worked_out_from_the_date),
         TEST_CASE(a_chip_that_lost_power_has_no_time),
         TEST_CASE(nonsense_registers_are_refused),
         TEST_CASE(february_has_a_leap_day_every_fourth_year),

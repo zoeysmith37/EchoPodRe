@@ -8,7 +8,6 @@ enum {
     MINUTES_MASK = 0x7F,
     HOURS_MASK = 0x3F,
     DAYS_MASK = 0x3F,
-    WEEKDAY_MASK = 0x07,
     MONTHS_MASK = 0x1F,
     DECIMAL = 10,
     NIBBLE_SHIFT = 4,
@@ -73,26 +72,13 @@ bool wall_time_from_rtc(const uint8_t registers[WALL_TIME_RTC_BYTES], WallTime *
     return true;
 }
 
-static uint8_t weekday_of(WallTime time)
-{
-    uint32_t days = 0;
-    for (uint16_t year = WALL_TIME_FIRST_YEAR; year < time.year; year++) {
-        days += year % LEAP_EVERY == 0 ? 366u : 365u;
-    }
-    for (uint8_t month = 1; month < time.month; month++) {
-        days += wall_time_days_in_month(time.year, month);
-    }
-    days += time.day - 1u;
-    return (uint8_t)((days + SATURDAY_2000) % DAYS_IN_WEEK);
-}
-
 void wall_time_to_rtc(WallTime time, uint8_t registers[WALL_TIME_RTC_BYTES])
 {
     registers[0] = bcd_of(time.second);
     registers[1] = bcd_of(time.minute);
     registers[2] = bcd_of(time.hour);
     registers[3] = bcd_of(time.day);
-    registers[4] = weekday_of(time) & WEEKDAY_MASK;
+    registers[4] = 0;
     registers[5] = bcd_of(time.month);
     registers[6] = bcd_of((uint8_t)(time.year - WALL_TIME_FIRST_YEAR));
 }

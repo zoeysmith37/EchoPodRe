@@ -12,8 +12,7 @@ enum {
     SAMPLE_MIN = -8388608,
     MILLISECONDS_PER_SECOND = 1000,
     STEP_GAIN_Q16 = 58409,
-    CHUNK_FRAMES = 32,
-    SILENCE_AHEAD_FRAMES = 2048
+    CHUNK_FRAMES = 32
 };
 
 static const uint32_t SUPPORTED_RATES[] = {44100, 48000, 88200, 96000, 176400, 192000};
@@ -360,6 +359,21 @@ static void finish_decoding(AudioEngine *engine)
     push_segment(engine, engine->next_path, engine->next_token, engine->produced, 0);
 }
 
+static void take_frame(AudioEngine *engine, const AudioFrame *frame)
+{
+    uint32_t skip = 0;
+    if (engine->skip_frames > frame->first_sample) {
+        skip = engine->skip_frames - frame->first_sample;
+        skip = skip < frame->samples ? skip : frame->samples;
+    }
+    engine->frame = *frame;
+    engine->holding_frame = true;
+    engine->skip_frames = 0;
+    engine->pending_offset = skip;
+    engine->pending_frames = frame->samples - skip;
+    engine->stats.frames++;
+}
+
 static void decode_one(AudioEngine *engine)
 {
     AudioFrame frame;
@@ -378,17 +392,7 @@ static void decode_one(AudioEngine *engine)
         engine->end_at = engine->produced;
         return;
     }
-    uint32_t skip = 0;
-    if (engine->skip_frames > frame.first_sample) {
-        skip = engine->skip_frames - frame.first_sample;
-        skip = skip < frame.samples ? skip : frame.samples;
-    }
-    engine->frame = frame;
-    engine->holding_frame = true;
-    engine->skip_frames = 0;
-    engine->pending_offset = skip;
-    engine->pending_frames = frame.samples - skip;
-    engine->stats.frames++;
+    take_frame(engine, &frame);
 }
 
 static void drop_finished_segments(AudioEngine *engine)
@@ -421,10 +425,7 @@ static void quiet_ahead(AudioEngine *engine)
 {
     uint32_t frames = ring_frames(engine);
     uint32_t limit = engine->consumed + frames;
-    uint32_t target = engine->produced + SILENCE_AHEAD_FRAMES;
-    if ((int32_t)(target - limit) > 0) {
-        target = limit;
-    }
+    uint32_t target = limit;
     if ((int32_t)(target - (engine->produced + frames)) > 0) {
         target = engine->produced + frames;
     }
@@ -458,6 +459,23 @@ void audio_engine_pump(AudioEngine *engine, uint32_t consumed)
         while (free_space(engine) > 0) {
             write_frame(engine, 0, 0);
         }
+    }
+    quiet_ahead(engine);
+}
+
+void audio_engine_top_up(AudioEngine *engine, uint32_t consumed)
+{
+    audio_engine_observe(engine, consumed);
+    copy_pending(engine);
+    while (!engine->rate_pending && engine->pending_frames == 0 && engine->decoding &&
+           free_space(engine) > 0) {
+        AudioFrame frame;
+        if (engine->config.source.next(engine->config.source.context, &frame) !=
+            AUDIO_FRAME_READY) {
+            break;
+        }
+        take_frame(engine, &frame);
+        copy_pending(engine);
     }
     quiet_ahead(engine);
 }

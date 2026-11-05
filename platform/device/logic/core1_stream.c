@@ -403,7 +403,7 @@ static bool open_stream(void *context, const char *path, uint32_t start_ms, Audi
 
 void core1_source_fill(Core1Source *source)
 {
-    if (!source->streaming || source->read_failed) {
+    if (!source->streaming || source->read_failed || source->hold_reads) {
         return;
     }
     volatile StreamControl *control = source->region.control;
