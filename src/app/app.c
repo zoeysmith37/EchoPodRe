@@ -106,6 +106,7 @@ typedef struct AppState {
     FavoritesStore favorites;
     FavoritesStore recent;
     uint32_t recent_track;
+    uint32_t wanted_mhz;
     SpokenStore spoken;
     CoverCache covers;
     PowerPolicy power;
@@ -151,6 +152,7 @@ static AppState app;
 static const FadeTiming SPLASH_TIMING = {.fade_ms = 300, .hold_ms = 200, .rising = true};
 static const uint32_t SCREEN_ON_CLOCK_MHZ = 200;
 static const uint32_t IDLE_CLOCK_MHZ = 96;
+static const uint32_t LIGHT_RATE_HZ = 44100;
 static const FadeTiming GOODBYE_TIMING = {.fade_ms = 200, .hold_ms = 100, .rising = false};
 static const char SPLASH_TEXT[] = "EchoPod";
 static const char GOODBYE_TEXT[] = "Goodbye";
@@ -251,12 +253,22 @@ static void note_recent(PlayerStatus status)
     }
 }
 
+static uint32_t playback_clock_mhz(HalAudioFormat format)
+{
+    bool light = format.codec == HAL_AUDIO_CODEC_MP3 || format.codec == HAL_AUDIO_CODEC_WAV ||
+                 (format.codec == HAL_AUDIO_CODEC_FLAC && format.sample_rate <= LIGHT_RATE_HZ);
+    if (format.codec == HAL_AUDIO_CODEC_UNKNOWN) {
+        return hal_system_clock_mhz();
+    }
+    return light ? IDLE_CLOCK_MHZ : SCREEN_ON_CLOCK_MHZ;
+}
+
 static uint32_t wanted_clock_mhz(void)
 {
-    if (app.display_on || !hal_audio_status().idle) {
-        return SCREEN_ON_CLOCK_MHZ;
+    if (!hal_audio_status().idle) {
+        return playback_clock_mhz(player_status(&app.player).format);
     }
-    return IDLE_CLOCK_MHZ;
+    return app.display_on ? SCREEN_ON_CLOCK_MHZ : IDLE_CLOCK_MHZ;
 }
 
 static void use_wanted_clock(void)
@@ -1064,9 +1076,11 @@ void app_step(void)
     if (app.powered_off) {
         return;
     }
-    if (!app.display_on) {
+    uint32_t wanted_mhz = wanted_clock_mhz();
+    if (!app.display_on || wanted_mhz != app.wanted_mhz) {
         use_wanted_clock();
     }
+    app.wanted_mhz = wanted_mhz;
     toast_update(&app.toast, now_ms);
     update_screen(now_ms);
     frame_stats_record(&app.update_stats, hal_clock_microseconds() - started_us);
