@@ -10,7 +10,7 @@ enum {
 };
 
 static const StringId SHUFFLE_OPTIONS[SHUFFLE_MODE_COUNT] = {STR_OFF, STR_SETTINGS_SONGS,
-                                                             STR_MENU_ALBUMS};
+                                                             STR_MENU_ALBUMS, STR_SETTINGS_ENDLESS};
 static const StringId REPEAT_OPTIONS[REPEAT_MODE_COUNT] = {STR_OFF, STR_SETTINGS_ONE,
                                                            STR_SETTINGS_ALL};
 static const StringId SLEEP_OPTIONS[SLEEP_TIMER_OPTION_COUNT] = {STR_OFF,
@@ -372,6 +372,11 @@ Screen *settings_screens_init(SettingsScreens *screens, SettingsContext context,
                                                          .context = context.equalizer,
                                                          .value = equalizer_screen_summary,
                                                          .opens = true};
+    screens->items[SETTINGS_CLOCK_ITEM] = (MenuItem){.label = i18n_text(STR_SETTINGS_CLOCK),
+                                                     .select = clock_screen_open,
+                                                     .context = context.clock,
+                                                     .value = clock_screen_summary,
+                                                     .opens = true};
     for (int index = 0; index < SETTINGS_CHOICE_COUNT; index++) {
         screens->entries[index] = (SettingsEntry){.choice = &CHOICES[index], .owner = screens};
         int item = index < SETTINGS_BLUETOOTH_ITEM ? index : index + 1;

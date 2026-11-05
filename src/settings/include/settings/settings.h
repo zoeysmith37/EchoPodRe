@@ -92,6 +92,7 @@ typedef struct Settings {
     uint8_t filter;
     uint8_t balance;
     uint8_t accent;
+    bool visualiser;
 } Settings;
 
 Settings settings_defaults(void);

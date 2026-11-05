@@ -50,14 +50,14 @@
       "name": "galmuri_9",
       "file": "galmuri/Galmuri9.ttf",
       "size": 10,
-      "pack_faces": ["galmuri_9_latin1", "cjk_12"],
+      "pack_faces": ["galmuri_9_latin1", "galmuri_9_cjk"],
       "fallback": {"file": "inter/Inter-Regular.ttf", "size": 10}
     },
     {
       "name": "galmuri_11",
       "file": "galmuri/Galmuri11.ttf",
       "size": 12,
-      "pack_faces": ["galmuri_11_latin1", "cjk_12"],
+      "pack_faces": ["galmuri_11_latin1", "galmuri_11_cjk"],
       "fallback": {"file": "inter/Inter-Regular.ttf", "size": 12}
     }
   ]

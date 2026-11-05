@@ -130,11 +130,17 @@ The computer picks each album's cover the way the player does: the picture insid
 |---|---|---|
 | Volume up / down | Next / previous item; hold to scroll faster | Volume; hold Vol+ for the next track, Vol− for the previous one (in audiobooks and podcasts: 30 s forward, 15 s back) |
 | Play | Select; a song plays the list from that song. Hold on an album for Favorites, hold on a song for Play Next / Add to Up Next | Play / pause; hold to seek |
-| Menu | | Opens Up Next; hold for the Equalizer |
+| Menu | | Opens Up Next; hold to switch between the cover and the visualiser |
 | Back | Back; hold to go home | Back; hold to go home |
 | Power | Screen off or on; hold 1 s to turn off | Same |
 
 With the screen off, ▶‖ still pauses and resumes, a tap of vol± changes the volume and holding vol± skips tracks (or jumps 30 s / 15 s in audiobooks and podcasts).
+
+**Now Playing** shows the track number before the title and where you are in the queue ("4 / 12") in the title bar. Hold ≡ to swap the cover for a spectrum visualiser (24 bars with falling peaks); hold it again to go back. The player remembers which one you had.
+
+**Endless shuffle** (Settings → Shuffle → Endless) plays songs at random from your whole library whatever you started from, and never stops at the end of a list. Audiobooks and podcasts still play in order.
+
+**Clock:** the title bar shows the time and the volume in dB. Set the time in Settings → Clock: Vol− and Vol+ change the highlighted number, ▶ moves to the next one, and ↩ saves. If the player has no clock chip, or it can't be reached, the row says "Not set" and the time isn't shown.
 
 In Cover Flow (Music → Cover Flow), the tile before the first album, with a shuffle mark for a cover, is **Random album**: press ▶ on it to play a random album from its first track.
 
@@ -146,13 +152,15 @@ In portrait, Home shows the album art under the menu, Now Playing puts the cover
 
 ## Language
 
-Settings → Language lists English, 简体中文, 日本語, 한국어, Deutsch, Français, Español, Italiano, Português, Nederlands, Svenska, Dansk, Norsk and Suomi. Pick one and the player says "Restart to apply"; hold Power to turn it off and on again, and every menu, setting and message uses that language. Song, artist and album names are never translated.
+Settings → Language lists English, 简体中文, 日本語, 한국어, Deutsch, Français, Español, Italiano, Português, Nederlands, Svenska, Dansk, Norsk and Suomi. Pick one and the player says "Restart to apply"; hold Power to turn it off and on again, and every menu, setting and message uses that language. Song, artist and album names are never translated. Japanese, Chinese and Korean draw in a pixel font to match the rest of the interface. If Japanese, Chinese or Korean titles from older versions lost their last character, rescan the library (Settings → Rescan library).
 
 The translations were not checked by native speakers, and a few long texts may be cut short on the small screen. Folder names stay as they are: audiobooks and podcasts still go in folders named `Audiobooks` and `Podcasts`.
 
 ## Equalizer
 
-Open it from Settings → Equalizer, or hold ≡ on Now Playing.
+Open it from Settings → Equalizer.
+
+- **AutoEQ:** the last row of the preset list, **Load AutoEQ file**, reads a headphone correction from the top of the card and puts it in Custom. Save the file from the AutoEQ website as `AutoEQ.txt` (or keep its own name if that's `GraphicEQ.txt`, `ParametricEQ.txt` or `FixedBandEQ.txt`). Both the GraphicEQ list and the parametric `Fc … Gain …` lines work. The curve is sampled at the seven Custom bands and kept within ±12 dB, so it's a rough fit rather than an exact copy; the editor opens so you can tweak it.
 
 - **Presets:** Off, Retro, Bass, Heavy, Pop, Jazz and Unique, the same ones FiiO's firmware has. Moving through the list plays each one, so you can hear them as you go. ↩ or ▶ keeps the one you're on.
 - **Custom:** press ▶ on Custom to open a 7-band equalizer (63 Hz, 160 Hz, 400 Hz, 1 kHz, 2.5 kHz, 6.3 kHz and 16 kHz). Vol+ and Vol− move between the bands. Press ▶ to grab the highlighted band (its column turns blue); Vol+ and Vol− then raise and lower it by 1 dB (hold to keep going), from −12 to +12 dB. Press ▶ or ↩ to let go and pick another band. Hold ▶ to set a band back to 0 dB, and press ↩ with no band grabbed to leave. Changes play straight away; they reach your ears after a fraction of a second, because the player keeps that much music ready ahead.

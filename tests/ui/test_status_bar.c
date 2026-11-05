@@ -164,9 +164,34 @@ static void the_percentage_moves_left_of_the_bolt_while_charging(void)
     CHECK(!ui_test_area_has_only(&canvas, percent, theme.colors.header_background));
 }
 
+static bool volume_text_is(int half_db, const char *expected)
+{
+    char text[STATUS_BAR_VOLUME_CAPACITY];
+    status_bar_volume_text(half_db, text, sizeof text);
+    return strcmp(expected, text) == 0;
+}
+
+static void the_volume_reads_in_whole_decibels_of_attenuation(void)
+{
+    CHECK(volume_text_is(0, "0 dB"));
+    CHECK(volume_text_is(80, "-40 dB"));
+    CHECK(volume_text_is(81, "-41 dB"));
+    CHECK(volume_text_is(-1, "mute"));
+}
+
+static void the_clock_sits_left_of_the_widest_volume(void)
+{
+    Theme theme = status_theme();
+    Rect clock = status_bar_clock_area(&theme, "12:34");
+    Rect volume = status_bar_volume_area(&theme, "-99 dB");
+    CHECK(clock.x + clock.width < volume.x);
+}
+
 int main(void)
 {
     static const TestCase cases[] = {
+        TEST_CASE(the_volume_reads_in_whole_decibels_of_attenuation),
+        TEST_CASE(the_clock_sits_left_of_the_widest_volume),
         TEST_CASE(the_percentage_reads_as_a_number_and_a_percent_sign),
         TEST_CASE(the_percentage_sits_just_left_of_the_battery),
         TEST_CASE(a_known_battery_shows_its_percentage),

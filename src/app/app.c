@@ -51,7 +51,8 @@ enum {
     IDLE_RENDER_MS = 100,
     NUMBER_CAPACITY = 12,
     PROGRESS_TEXT_CAPACITY = 64,
-    MESSAGE_TEXT_CAPACITY = 64
+    MESSAGE_TEXT_CAPACITY = 64,
+    WALL_CLOCK_PERIOD_MS = 1000
 };
 
 static const KeyConfig KEY_CONFIG = {
@@ -116,6 +117,10 @@ typedef struct AppState {
     BluetoothLink bluetooth;
     uint32_t shown_refusals;
     StatusBarState status_bar;
+    WallTime wall;
+    bool wall_known;
+    bool wall_read;
+    uint32_t wall_read_ms;
     AppScreens screens;
     MessageScreen notice;
     FrameDiff frame_diff;
@@ -647,15 +652,31 @@ static StatusBluetooth bluetooth_of(const BluetoothLink *link)
     return link->connected ? STATUS_BLUETOOTH_CONNECTED : STATUS_BLUETOOTH_ON;
 }
 
+static void follow_wall_clock(void)
+{
+    if (app.wall_read && app.now_ms - app.wall_read_ms < WALL_CLOCK_PERIOD_MS) {
+        return;
+    }
+    app.wall_read = true;
+    app.wall_read_ms = app.now_ms;
+    app.wall_known = hal_wall_clock_read(&app.wall);
+}
+
 static StatusBarState current_status_bar(void)
 {
     HalBattery battery = hal_power_battery();
+    follow_wall_clock();
     return (StatusBarState){
         .playback = playback_of(player_status(&app.player).state),
         .bluetooth = bluetooth_of(&app.bluetooth),
         .battery_known = battery.known,
         .battery_percent = battery.percent,
         .charging = battery.charging,
+        .volume_known = true,
+        .volume_half_db = hal_audio_volume_half_db(),
+        .clock_known = app.wall_known,
+        .clock_hour = app.wall.hour,
+        .clock_minute = app.wall.minute,
     };
 }
 

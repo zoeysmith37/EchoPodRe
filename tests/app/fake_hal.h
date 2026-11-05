@@ -1,5 +1,7 @@
 #pragma once
 
+#include "hal/clock.h"
+
 #include "hal/display.h"
 
 #include <stdbool.h>
@@ -13,6 +15,10 @@
 
 void fake_hal_reset(void);
 void fake_hal_set_version(const char *version);
+void fake_hal_audio_set_peek(bool ready, int16_t level);
+int fake_hal_audio_peek_count(void);
+void fake_hal_set_wall_clock(bool present, WallTime time);
+WallTime fake_hal_wall_clock(void);
 void fake_hal_add_file(const char *path, const uint8_t *bytes, uint32_t size);
 void fake_hal_set_milliseconds(uint32_t now_ms);
 void fake_hal_set_microseconds_per_read(uint32_t step_us);

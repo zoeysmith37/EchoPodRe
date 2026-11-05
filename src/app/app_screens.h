@@ -77,6 +77,7 @@ typedef struct AppScreens {
     TestPatternScreen test_pattern;
     BluetoothScreen bluetooth;
     EqualizerScreen equalizer;
+    ClockScreen wall_clock;
     ClockOption clock;
     Core1Option core1;
     Core1AccelOption core1_accel;

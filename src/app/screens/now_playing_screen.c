@@ -25,6 +25,14 @@ enum {
     MODES_TOP = 80,
     SMALL_LINE_HEIGHT = 16,
     CODEC_PADDING = 4,
+    TRACK_NUMBER_GAP = 6,
+    DEFAULT_SPECTRUM_RATE = 44100,
+    BAR_FALL = 3,
+    PEAK_FALL = 1,
+    BARS_TOP = 66,
+    BARS_HEIGHT = 46,
+    BAR_GAP = 2,
+    PEAK_HEIGHT = 2,
     CODEC_GAP = 7,
     PROGRESS_TOP = 128,
     PROGRESS_HEIGHT = 3,
@@ -61,8 +69,8 @@ typedef struct Layout {
 
 static const char SEPARATOR[] = " \xC2\xB7 ";
 
-static const StringId SHUFFLE_TEXT[SHUFFLE_MODE_COUNT - 1] = {STR_MENU_SHUFFLE_SONGS,
-                                                              STR_MENU_SHUFFLE_ALBUMS};
+static const StringId SHUFFLE_TEXT[SHUFFLE_MODE_COUNT - 1] = {
+    STR_MENU_SHUFFLE_SONGS, STR_MENU_SHUFFLE_ALBUMS, STR_MENU_SHUFFLE_ENDLESS};
 static const StringId REPEAT_TEXT[REPEAT_MODE_COUNT - 1] = {STR_MENU_REPEAT_ONE,
                                                             STR_MENU_REPEAT_ALL};
 
@@ -113,20 +121,19 @@ void now_playing_detail_text(const PlayerStatus *status, char *buffer, size_t ca
         format_bitrate(status->format.bitrate_kbps, bitrate, sizeof bitrate);
         string_builder_append(&builder, bitrate);
     }
-    if (status->place.total == 0) {
-        return;
+}
+
+static const char *header_text(NowPlayingScreen *now_playing)
+{
+    PlayQueuePlace place = now_playing->status.place;
+    if (place.total == 0) {
+        return now_playing->screen.title;
     }
-    if (has_bitrate) {
-        string_builder_append(&builder, SEPARATOR);
-    }
-    char number[RATE_CAPACITY];
-    char total[RATE_CAPACITY];
-    StringBuilder number_digits = string_builder_make(number, sizeof number);
-    StringBuilder total_digits = string_builder_make(total, sizeof total);
-    string_builder_append_unsigned(&number_digits, status->place.number);
-    string_builder_append_unsigned(&total_digits, status->place.total);
-    const char *arguments[] = {number, total};
-    i18n_format(&builder, STR_MENU_POSITION_OF, arguments, 2);
+    StringBuilder text = string_builder_make(now_playing->place, sizeof now_playing->place);
+    string_builder_append_unsigned(&text, place.number);
+    string_builder_append(&text, " / ");
+    string_builder_append_unsigned(&text, place.total);
+    return now_playing->place;
 }
 
 static NowPlayingCommand by_gesture(KeyGesture gesture, NowPlayingCommand press,
@@ -186,7 +193,7 @@ NowPlayingCommand now_playing_command_for(KeyEvent event, bool scrubbing)
     case KEY_BACK:
         return by_gesture(event.gesture, NOW_PLAYING_LEAVE, NOW_PLAYING_HOME);
     case KEY_MENU:
-        return by_gesture(event.gesture, NOW_PLAYING_UP_NEXT, NOW_PLAYING_EQUALIZER);
+        return by_gesture(event.gesture, NOW_PLAYING_UP_NEXT, NOW_PLAYING_VISUALISER);
     case KEY_POWER:
         return NOW_PLAYING_NONE;
     }
@@ -283,6 +290,26 @@ static ScreenAction run_scrub_command(NowPlayingScreen *now_playing, NowPlayingC
     return screen_action_none();
 }
 
+bool now_playing_shows_visualiser(const NowPlayingScreen *now_playing)
+{
+    const SettingsStore *settings = now_playing->config.settings;
+    return settings != NULL && settings->settings.visualiser;
+}
+
+static void toggle_visualiser(NowPlayingScreen *now_playing)
+{
+    SettingsStore *settings = now_playing->config.settings;
+    if (settings == NULL) {
+        return;
+    }
+    settings->settings.visualiser = !settings->settings.visualiser;
+    for (int band = 0; band < SPECTRUM_BANDS; band++) {
+        now_playing->bars[band] = 0;
+        now_playing->peaks[band] = 0;
+    }
+    settings_store_save(settings);
+}
+
 static ScreenAction run_command(NowPlayingScreen *now_playing, NowPlayingCommand command)
 {
     Player *player = now_playing->config.player;
@@ -307,10 +334,9 @@ static ScreenAction run_command(NowPlayingScreen *now_playing, NowPlayingCommand
     case NOW_PLAYING_UP_NEXT:
         return now_playing->config.up_next != NULL ? screen_action_push(now_playing->config.up_next)
                                                    : screen_action_none();
-    case NOW_PLAYING_EQUALIZER:
-        return now_playing->config.equalizer != NULL
-                   ? screen_action_push(now_playing->config.equalizer)
-                   : screen_action_none();
+    case NOW_PLAYING_VISUALISER:
+        toggle_visualiser(now_playing);
+        break;
     case NOW_PLAYING_HOME:
         now_playing->scrubbing = false;
         return screen_action_pop_to_root();
@@ -337,9 +363,11 @@ static void load_texts(NowPlayingScreen *now_playing, uint16_t track_index)
     now_playing->title[0] = '\0';
     now_playing->artist[0] = '\0';
     now_playing->album[0] = '\0';
+    now_playing->track_number = 0;
     if (!library_read_track(library, track_index, &track)) {
         return;
     }
+    now_playing->track_number = track.number;
     library_read_string(library, track.title, now_playing->title, NOW_PLAYING_TEXT_CAPACITY);
     if (library_read_group(library, LIBRARY_ARTISTS, track.artist, &artist)) {
         library_read_string(library, artist.name, now_playing->artist, NOW_PLAYING_TEXT_CAPACITY);
@@ -393,10 +421,31 @@ static bool showing(const NowPlayingScreen *now_playing, NowPlayingFeedback feed
                                         now_playing->now_ms);
 }
 
+static void follow_spectrum(NowPlayingScreen *now_playing)
+{
+    static int16_t samples[SPECTRUM_WINDOW];
+    uint8_t levels[SPECTRUM_BANDS] = {0};
+    bool playing = now_playing->status.state == PLAYER_PLAYING;
+    if (playing && hal_audio_peek(samples, SPECTRUM_WINDOW)) {
+        uint32_t rate = now_playing->status.format.sample_rate;
+        spectrum_analyse(samples, rate != 0 ? rate : DEFAULT_SPECTRUM_RATE, levels);
+    }
+    for (int band = 0; band < SPECTRUM_BANDS; band++) {
+        int fallen = now_playing->bars[band] - BAR_FALL;
+        int bar = levels[band] > fallen ? levels[band] : (fallen > 0 ? fallen : 0);
+        now_playing->bars[band] = (uint8_t)bar;
+        int peak = now_playing->peaks[band] - PEAK_FALL;
+        now_playing->peaks[band] = (uint8_t)(bar > peak ? bar : (peak > 0 ? peak : 0));
+    }
+}
+
 static void update(void *context, uint32_t now_ms)
 {
     NowPlayingScreen *now_playing = context;
     refresh(now_playing, now_ms);
+    if (now_playing_shows_visualiser(now_playing)) {
+        follow_spectrum(now_playing);
+    }
     if (now_playing->config.covers != NULL && now_playing->status.has_track) {
         cover_cache_load_full(now_playing->config.covers, now_playing->album_index);
     }
@@ -429,7 +478,7 @@ static Layout layout_of(const NowPlayingScreen *now_playing)
     Image ignored;
     int cover_top = theme->metrics.header_height + PORTRAIT_COVER_GAP;
     int title_top = cover_top + COVER_FULL_SIZE + PORTRAIT_TEXT_GAP;
-    if (!current_cover(now_playing, &ignored)) {
+    if (!current_cover(now_playing, &ignored) && !now_playing_shows_visualiser(now_playing)) {
         title_top = cover_top + (COVER_FULL_SIZE + PORTRAIT_TEXT_GAP) / 2;
     }
     int times_top = theme->metrics.screen_height - SMALL_LINE_HEIGHT - PORTRAIT_BOTTOM_MARGIN;
@@ -454,7 +503,8 @@ static int text_right(const NowPlayingScreen *now_playing)
     Image ignored;
     const Theme *theme = now_playing->config.theme;
     int right = theme->metrics.screen_width - theme->metrics.padding;
-    if (theme_is_portrait(theme) || !current_cover(now_playing, &ignored)) {
+    if (theme_is_portrait(theme) || !current_cover(now_playing, &ignored) ||
+        now_playing_shows_visualiser(now_playing)) {
         return right;
     }
     return right - COVER_SIDE - COVER_GAP;
@@ -517,17 +567,64 @@ static void draw_track_text(const NowPlayingScreen *now_playing, Canvas *canvas)
     TextStyle artist = {.font = theme->fonts.body, .color = theme->colors.text_secondary};
     TextStyle album = {.font = theme->fonts.body, .color = theme->colors.text_secondary};
     int top = layout_of(now_playing).title_top;
-    draw_text_line(now_playing, canvas,
-                   (Label){column_area(now_playing, top, TEXT_LINE_HEIGHT), now_playing->title},
-                   title);
+    Rect title_area = column_area(now_playing, top, TEXT_LINE_HEIGHT);
+    if (now_playing->track_number > 0 && !layout_of(now_playing).centered) {
+        char number[RATE_CAPACITY];
+        StringBuilder digits = string_builder_make(number, sizeof number);
+        string_builder_append_unsigned(&digits, now_playing->track_number);
+        TextStyle muted = {.font = title.font, .color = theme->colors.text_secondary};
+        int width = text_width(muted.font, number) + TRACK_NUMBER_GAP;
+        label_draw(canvas, muted, (Label){.area = title_area, .text = number});
+        title_area.x += width;
+        title_area.width -= width;
+    }
+    draw_text_line(now_playing, canvas, (Label){title_area, now_playing->title}, title);
     draw_text_line(now_playing, canvas,
                    (Label){column_area(now_playing, top + ARTIST_TOP - TITLE_TOP, TEXT_LINE_HEIGHT),
                            now_playing->artist},
                    artist);
-    draw_text_line(now_playing, canvas,
-                   (Label){column_area(now_playing, top + ALBUM_TOP - TITLE_TOP, TEXT_LINE_HEIGHT),
-                           now_playing->album},
-                   album);
+    bool bars_below = now_playing_shows_visualiser(now_playing) && !theme_is_portrait(theme);
+    if (!bars_below) {
+        draw_text_line(
+            now_playing, canvas,
+            (Label){column_area(now_playing, top + ALBUM_TOP - TITLE_TOP, TEXT_LINE_HEIGHT),
+                    now_playing->album},
+            album);
+    }
+}
+
+static Rect bars_area(const NowPlayingScreen *now_playing)
+{
+    const Theme *theme = now_playing->config.theme;
+    if (theme_is_portrait(theme)) {
+        Layout layout = layout_of(now_playing);
+        return (Rect){layout.cover_left, layout.cover_top, layout.cover_size, layout.cover_size};
+    }
+    int padding = theme->metrics.padding;
+    return (Rect){padding, BARS_TOP, theme->metrics.screen_width - 2 * padding, BARS_HEIGHT};
+}
+
+static void draw_bars(const NowPlayingScreen *now_playing, Canvas *canvas)
+{
+    const ThemeColors *colors = &now_playing->config.theme->colors;
+    Rect area = bars_area(now_playing);
+    int pitch = area.width / SPECTRUM_BANDS;
+    int left = area.x + (area.width - pitch * SPECTRUM_BANDS) / 2;
+    int bottom = area.y + area.height;
+    canvas_fill_rect(canvas, (Rect){area.x, bottom, area.width, 1}, colors->text_tertiary);
+    for (int band = 0; band < SPECTRUM_BANDS; band++) {
+        int x = left + band * pitch;
+        int height = now_playing->bars[band] * area.height / (SPECTRUM_TOP - 1);
+        canvas_fill_rect(canvas, (Rect){x, bottom - height, pitch - BAR_GAP, height},
+                         colors->selection_background);
+        int peak = now_playing->peaks[band] * area.height / (SPECTRUM_TOP - 1);
+        if (peak > 0) {
+            int top = bottom - peak - PEAK_HEIGHT;
+            canvas_fill_rect(canvas,
+                             (Rect){x, top > area.y ? top : area.y, pitch - BAR_GAP, PEAK_HEIGHT},
+                             colors->text);
+        }
+    }
 }
 
 static uint32_t shown_position(const NowPlayingScreen *now_playing)
@@ -727,20 +824,27 @@ static void draw_nothing_playing(const Theme *theme, Canvas *canvas)
 
 static void draw(void *context, Canvas *canvas)
 {
-    const NowPlayingScreen *now_playing = context;
+    NowPlayingScreen *now_playing = context;
     const Theme *theme = now_playing->config.theme;
     canvas_fill_rect(canvas, theme_content_area(theme), theme->colors.background);
-    header_draw(canvas, theme, now_playing->screen.title);
+    header_draw(canvas, theme, header_text(now_playing));
     if (!now_playing->status.has_track) {
         draw_nothing_playing(theme, canvas);
         return;
     }
-    draw_cover(now_playing, canvas);
-    draw_badge(now_playing, canvas);
+    bool visualiser = now_playing_shows_visualiser(now_playing);
+    if (visualiser) {
+        draw_bars(now_playing, canvas);
+    } else {
+        draw_cover(now_playing, canvas);
+        draw_badge(now_playing, canvas);
+    }
     draw_track_text(now_playing, canvas);
     draw_progress(now_playing, canvas);
-    draw_format(now_playing, canvas);
-    draw_details(now_playing, canvas);
+    if (!visualiser || theme_is_portrait(theme)) {
+        draw_format(now_playing, canvas);
+        draw_details(now_playing, canvas);
+    }
     draw_times(now_playing, canvas);
 }
 
@@ -748,7 +852,7 @@ static const SoftKeys PLAYING_KEYS = {{
     [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_VOLUME_DOWN, STR_KEY_HOLD_PREVIOUS},
     [SOFT_KEY_VOLUME_UP] = {STR_KEY_VOLUME_UP, STR_KEY_HOLD_NEXT},
     [SOFT_KEY_PLAY] = {STR_KEY_PAUSE, STR_KEY_HOLD_SEEK},
-    [SOFT_KEY_MENU] = {STR_KEY_UP_NEXT, STR_KEY_HOLD_EQUALIZER},
+    [SOFT_KEY_MENU] = {STR_KEY_UP_NEXT, STR_KEY_HOLD_VIEW},
     [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
 }};
 
@@ -756,7 +860,7 @@ static const SoftKeys PAUSED_KEYS = {{
     [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_VOLUME_DOWN, STR_KEY_HOLD_PREVIOUS},
     [SOFT_KEY_VOLUME_UP] = {STR_KEY_VOLUME_UP, STR_KEY_HOLD_NEXT},
     [SOFT_KEY_PLAY] = {STR_KEY_PLAY, STR_KEY_HOLD_SEEK},
-    [SOFT_KEY_MENU] = {STR_KEY_UP_NEXT, STR_KEY_HOLD_EQUALIZER},
+    [SOFT_KEY_MENU] = {STR_KEY_UP_NEXT, STR_KEY_HOLD_VIEW},
     [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
 }};
 

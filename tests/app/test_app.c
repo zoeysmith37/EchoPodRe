@@ -1680,6 +1680,29 @@ static void now_playing_shows_the_album_cover(void)
     CHECK_EQUAL(0xF800, cover_probe());
 }
 
+static void holding_menu_on_now_playing_switches_to_the_visualiser(void)
+{
+    start_app_with_library();
+    play_first_album_track();
+    wait_ms(SLIDE_DURATION_MS);
+    step();
+    CHECK_EQUAL(0xF800, cover_probe());
+    fake_hal_audio_set_peek(true, 12000);
+    hold(KEY_MENU);
+    CHECK(title_is("Now Playing"));
+    int peeks = fake_hal_audio_peek_count();
+    step();
+    step();
+    CHECK(fake_hal_audio_peek_count() > peeks);
+    CHECK(0xF800 != cover_probe());
+    Settings settings;
+    CHECK(saved_settings(&settings));
+    CHECK(settings.visualiser);
+    hold(KEY_MENU);
+    step();
+    CHECK_EQUAL(0xF800, cover_probe());
+}
+
 static void now_playing_without_a_cover_keeps_the_text_layout(void)
 {
     start_app_with_library();
@@ -1967,6 +1990,7 @@ int main(void)
         TEST_CASE(a_clock_that_does_not_lock_stays_where_it_was),
         TEST_CASE(menu_does_nothing_while_nothing_plays),
         TEST_CASE(now_playing_shows_the_album_cover),
+        TEST_CASE(holding_menu_on_now_playing_switches_to_the_visualiser),
         TEST_CASE(now_playing_without_a_cover_keeps_the_text_layout),
         TEST_CASE(now_playing_keys_control_the_player),
         TEST_CASE(lists_still_move_as_soon_as_a_volume_key_goes_down),

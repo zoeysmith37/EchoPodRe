@@ -12,6 +12,7 @@ enum {
     STEREO = 2,
     DEVICE_BUFFER_FRAMES = 1024,
     CHUNK_FRAMES = 1024,
+    PEEK_CAPACITY = 1024,
     BYTES_PER_FRAME = STEREO * (int)sizeof(float),
     SLOT_COUNT = 2,
     HOST_PATH_CAPACITY = 1024,
@@ -20,6 +21,7 @@ enum {
 
 static const float DECIBELS_PER_FACTOR_OF_TEN = 20.0f;
 static const float SAMPLE_SCALE = 8388607.0f;
+static const float PEEK_SCALE = 32767.0f;
 
 typedef struct SimTrack {
     SimDecoder decoder;
@@ -37,6 +39,9 @@ typedef struct SimAudio {
     HalAudioState state;
     bool failed;
     float gain;
+    uint8_t level;
+    int16_t recent[PEEK_CAPACITY];
+    uint32_t recent_next;
     HalAudioGain analog_gain;
     HalAudioOutput output;
     Equalizer equalizer;
@@ -142,6 +147,16 @@ static void equalize_chunk(uint64_t frames, uint32_t rate)
     }
 }
 
+static void remember_recent(uint64_t frames)
+{
+    for (uint64_t frame = 0; frame < frames; frame++) {
+        float mixed = (chunk[STEREO * frame] + chunk[STEREO * frame + 1]) * 0.5f;
+        float clamped = mixed > 1.0f ? 1.0f : mixed < -1.0f ? -1.0f : mixed;
+        audio.recent[audio.recent_next] = (int16_t)(clamped * PEEK_SCALE);
+        audio.recent_next = (audio.recent_next + 1) % PEEK_CAPACITY;
+    }
+}
+
 static bool decode_chunk(void)
 {
     SimTrack *track = current_track();
@@ -153,6 +168,7 @@ static bool decode_chunk(void)
         return switch_to_next();
     }
     equalize_chunk(frames, track->decoder.sample_rate);
+    remember_recent(frames);
     for (uint64_t sample = 0; sample < frames * STEREO; sample++) {
         chunk[sample] *= audio.gain;
     }
@@ -305,10 +321,55 @@ void hal_audio_seek(uint32_t position_ms)
     unlock();
 }
 
+static bool peek_virtual(int16_t *mono, uint32_t count)
+{
+    SimTrack *track = current_track();
+    if (!track->open || count > CHUNK_FRAMES) {
+        return false;
+    }
+    uint64_t saved = track->decoder.frame;
+    uint64_t start = saved > count ? saved - count : 0;
+    sim_decoder_seek(&track->decoder, start);
+    uint64_t got = sim_decoder_read_stereo(&track->decoder, chunk, count);
+    sim_decoder_seek(&track->decoder, saved);
+    audio.recent_next = 0;
+    remember_recent(got);
+    for (uint32_t index = 0; index < count; index++) {
+        mono[index] = index < got ? audio.recent[index] : 0;
+    }
+    return got > 0;
+}
+
+bool hal_audio_peek(int16_t *mono, uint32_t count)
+{
+    if (audio.state != HAL_AUDIO_PLAYING || count > PEEK_CAPACITY) {
+        return false;
+    }
+    if (audio.virtual_output) {
+        return peek_virtual(mono, count);
+    }
+    lock();
+    uint32_t start = (audio.recent_next + PEEK_CAPACITY - count) % PEEK_CAPACITY;
+    for (uint32_t index = 0; index < count; index++) {
+        mono[index] = audio.recent[(start + index) % PEEK_CAPACITY];
+    }
+    unlock();
+    return true;
+}
+
+int hal_audio_volume_half_db(void)
+{
+    lock();
+    uint8_t level = audio.level;
+    unlock();
+    return level == 0 ? -1 : 2 * (HAL_AUDIO_VOLUME_MAX - level);
+}
+
 void hal_audio_set_volume(uint8_t level)
 {
     float decibels = (float)level - (float)HAL_AUDIO_VOLUME_MAX;
     lock();
+    audio.level = level;
     audio.gain = level == 0 ? 0.0f : powf(10.0f, decibels / DECIBELS_PER_FACTOR_OF_TEN);
     unlock();
 }

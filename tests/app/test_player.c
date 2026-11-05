@@ -319,6 +319,30 @@ static void volume_changes_are_clamped_and_sent(void)
     CHECK_EQUAL(0, fake_hal_audio_volume());
 }
 
+static void endless_shuffle_draws_from_the_whole_library(void)
+{
+    Player *started = playing(0);
+    player_set_shuffle(started, SHUFFLE_ENDLESS, SEED);
+    PlayerStatus status = player_status(started);
+    CHECK_EQUAL(SHUFFLE_ENDLESS, status.shuffle);
+    CHECK_EQUAL(HELLS_BELLS, status.track);
+    CHECK(status.place.total > 2);
+    CHECK_EQUAL(browse_count(&fixture.library, browse_root_query(BROWSE_ALL_SONGS)),
+                status.place.total);
+}
+
+static void endless_shuffle_never_runs_out(void)
+{
+    Player *started = playing(0);
+    player_set_shuffle(started, SHUFFLE_ENDLESS, SEED);
+    uint16_t total = player_status(started).place.total;
+    for (uint16_t played = 0; played < total + 2; played++) {
+        fake_hal_audio_finish_track();
+        player_update(started, 100);
+        CHECK_EQUAL(PLAYER_PLAYING, player_status(started).state);
+    }
+}
+
 static void changing_shuffle_keeps_the_current_track_playing(void)
 {
     Player *started = playing(0);
@@ -589,6 +613,8 @@ int main(void)
         TEST_CASE(starting_with_nothing_plugged_in_still_plays),
         TEST_CASE(volume_changes_are_clamped_and_sent),
         TEST_CASE(changing_shuffle_keeps_the_current_track_playing),
+        TEST_CASE(endless_shuffle_draws_from_the_whole_library),
+        TEST_CASE(endless_shuffle_never_runs_out),
         TEST_CASE(a_saved_session_resumes_paused_at_its_position),
         TEST_CASE(a_session_from_another_library_is_ignored),
         TEST_CASE(the_session_is_saved_regularly_while_playing),

@@ -6,13 +6,16 @@
 
 #include "core/key_tracker.h"
 #include "cover_cache.h"
+#include "dsp/spectrum.h"
 #include "library/library.h"
 #include "player.h"
+#include "settings_store.h"
 #include "ui/screen.h"
 #include "ui/theme.h"
 
 enum {
-    NOW_PLAYING_TEXT_CAPACITY = 128
+    NOW_PLAYING_TEXT_CAPACITY = 128,
+    NOW_PLAYING_PLACE_CAPACITY = 16
 };
 
 typedef enum NowPlayingCommand {
@@ -32,7 +35,7 @@ typedef enum NowPlayingCommand {
     NOW_PLAYING_SCRUB_COMMIT,
     NOW_PLAYING_SCRUB_CANCEL,
     NOW_PLAYING_UP_NEXT,
-    NOW_PLAYING_EQUALIZER
+    NOW_PLAYING_VISUALISER
 } NowPlayingCommand;
 
 enum {
@@ -57,7 +60,7 @@ typedef struct NowPlayingConfig {
     const Theme *theme;
     CoverCache *covers;
     Screen *up_next;
-    Screen *equalizer;
+    SettingsStore *settings;
 } NowPlayingConfig;
 
 typedef struct NowPlayingScreen {
@@ -69,6 +72,7 @@ typedef struct NowPlayingScreen {
     bool has_text;
     uint16_t text_track;
     uint16_t album_index;
+    uint8_t track_number;
     uint32_t text_changed_ms;
     uint32_t now_ms;
     NowPlayingFeedback feedback;
@@ -76,6 +80,9 @@ typedef struct NowPlayingScreen {
     char title[NOW_PLAYING_TEXT_CAPACITY];
     char artist[NOW_PLAYING_TEXT_CAPACITY];
     char album[NOW_PLAYING_TEXT_CAPACITY];
+    char place[NOW_PLAYING_PLACE_CAPACITY];
+    uint8_t bars[SPECTRUM_BANDS];
+    uint8_t peaks[SPECTRUM_BANDS];
 } NowPlayingScreen;
 
 NowPlayingCommand now_playing_command_for(KeyEvent event, bool scrubbing);
@@ -88,4 +95,5 @@ NowPlayingFeedback now_playing_feedback_for(NowPlayingCommand command, PlayerSta
 bool now_playing_feedback_visible(NowPlayingFeedback feedback, uint32_t started_ms,
                                   uint32_t now_ms);
 int now_playing_volume_width(uint8_t volume, int width);
+bool now_playing_shows_visualiser(const NowPlayingScreen *now_playing);
 Screen *now_playing_screen_init(NowPlayingScreen *now_playing, NowPlayingConfig config);

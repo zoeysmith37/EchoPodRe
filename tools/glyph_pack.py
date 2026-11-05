@@ -138,6 +138,25 @@ def pack_glyphs(glyphs):
     return header + body
 
 
+def unpack_levels(bitmap, count):
+    levels = []
+    for byte in bitmap:
+        levels += [byte >> 4, byte & 0x0F]
+    return levels[:count]
+
+
+def packed_fallback_glyphs(spec, font_directory, missing):
+    """Copies the codepoints still missing from an already built face file, if the spec names one."""
+    name = spec.get("fallback_pack_file")
+    if name is None or not missing:
+        return []
+    glyphs = read_face((font_directory / name).read_bytes())
+    return [font_build.GlyphImage(codepoint, width, height, left, top, advance,
+                                  unpack_levels(bitmap, width * height))
+            for codepoint, (width, height, left, top, advance, bitmap) in sorted(glyphs.items())
+            if codepoint in missing]
+
+
 def build_face(spec, codepoints, font_directory):
     """Renders a face, or returns None when its font file isn't there."""
     path = font_directory / spec["file"]
@@ -148,6 +167,7 @@ def build_face(spec, codepoints, font_directory):
     missing = {codepoint for codepoint in codepoints if codepoint <= MAX_CODEPOINT} - set(own)
     rendered = [font_build.render_glyph(font, codepoint) for codepoint in own]
     rendered += font_build.fallback_glyphs(spec, font_directory, missing)
+    rendered += packed_fallback_glyphs(spec, font_directory, missing - {glyph.codepoint for glyph in rendered})
     rendered.sort(key=lambda glyph: glyph.codepoint)
     glyphs, dropped = [], []
     for glyph in rendered:

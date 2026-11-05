@@ -10,7 +10,8 @@
 typedef enum ShuffleMode {
     SHUFFLE_OFF,
     SHUFFLE_SONGS,
-    SHUFFLE_ALBUMS
+    SHUFFLE_ALBUMS,
+    SHUFFLE_ENDLESS
 } ShuffleMode;
 
 typedef enum RepeatMode {
@@ -20,7 +21,7 @@ typedef enum RepeatMode {
 } RepeatMode;
 
 enum {
-    SHUFFLE_MODE_COUNT = SHUFFLE_ALBUMS + 1,
+    SHUFFLE_MODE_COUNT = SHUFFLE_ENDLESS + 1,
     REPEAT_MODE_COUNT = REPEAT_ALL + 1
 };
 

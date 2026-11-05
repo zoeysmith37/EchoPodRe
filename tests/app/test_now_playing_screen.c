@@ -86,10 +86,10 @@ static void the_seek_target_stays_inside_the_track(void)
     CHECK_EQUAL(200000, now_playing_scrub_target(198000, 200000, NOW_PLAYING_SCRUB_FAST_STEP_MS));
 }
 
-static void menu_opens_up_next_and_holding_it_opens_the_equalizer(void)
+static void menu_opens_up_next_and_holding_it_switches_the_view(void)
 {
     CHECK_EQUAL(NOW_PLAYING_UP_NEXT, command(KEY_MENU, KEY_GESTURE_PRESS));
-    CHECK_EQUAL(NOW_PLAYING_EQUALIZER, command(KEY_MENU, KEY_GESTURE_LONG_PRESS));
+    CHECK_EQUAL(NOW_PLAYING_VISUALISER, command(KEY_MENU, KEY_GESTURE_LONG_PRESS));
 }
 
 static void back_leaves_and_a_long_back_goes_home(void)
@@ -184,15 +184,15 @@ static void an_unknown_stream_shows_nothing(void)
     CHECK(stream_text_is((HalAudioFormat){.codec = HAL_AUDIO_CODEC_UNKNOWN}, ""));
 }
 
-static void the_detail_line_shows_bitrate_and_place(void)
+static void the_detail_line_shows_the_bitrate(void)
 {
     PlayerStatus status = {.format = HI_RES_FLAC, .place = {3, 10}};
-    CHECK(detail_text_is(status, "2,304 kbps \xC2\xB7 3 of 10"));
+    CHECK(detail_text_is(status, "2,304 kbps"));
 }
 
 static void the_detail_line_leaves_out_what_is_unknown(void)
 {
-    CHECK(detail_text_is((PlayerStatus){.place = {3, 10}}, "3 of 10"));
+    CHECK(detail_text_is((PlayerStatus){.place = {3, 10}}, ""));
     CHECK(detail_text_is((PlayerStatus){.format = MP3}, "320 kbps"));
     CHECK(detail_text_is((PlayerStatus){0}, ""));
 }
@@ -204,7 +204,7 @@ int main(void)
         TEST_CASE(lossless_streams_show_bit_depth_and_rate),
         TEST_CASE(lossy_streams_show_only_the_rate),
         TEST_CASE(an_unknown_stream_shows_nothing),
-        TEST_CASE(the_detail_line_shows_bitrate_and_place),
+        TEST_CASE(the_detail_line_shows_the_bitrate),
         TEST_CASE(the_detail_line_leaves_out_what_is_unknown),
         TEST_CASE(a_volume_tap_changes_the_volume),
         TEST_CASE(holding_volume_up_skips_forward_and_volume_down_skips_back),
@@ -212,7 +212,7 @@ int main(void)
         TEST_CASE(while_seeking_volume_keys_move_the_target),
         TEST_CASE(while_seeking_play_commits_and_back_cancels),
         TEST_CASE(the_seek_target_stays_inside_the_track),
-        TEST_CASE(menu_opens_up_next_and_holding_it_opens_the_equalizer),
+        TEST_CASE(menu_opens_up_next_and_holding_it_switches_the_view),
         TEST_CASE(back_leaves_and_a_long_back_goes_home),
         TEST_CASE(power_is_left_to_the_system),
         TEST_CASE(volume_changes_show_the_volume_bar),

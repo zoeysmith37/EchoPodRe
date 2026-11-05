@@ -152,6 +152,7 @@ static void put_code_point(TextBuilder *builder, uint32_t code_point)
     if (builder->length + size >= TRACK_TAG_TEXT_CAPACITY) {
         return;
     }
+    bool content = !is_space(code_point);
     for (uint32_t index = size - 1; index > 0; index--) {
         builder->text[builder->length + index] = (char)(0x80 | (code_point & 0x3F));
         code_point >>= 6;
@@ -159,7 +160,7 @@ static void put_code_point(TextBuilder *builder, uint32_t code_point)
     builder->text[builder->length] = (char)(LEADS[size] | code_point);
     builder->length += size;
     builder->started = true;
-    if (!is_space(code_point)) {
+    if (content) {
         builder->content_end = builder->length;
     }
 }

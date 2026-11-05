@@ -6,6 +6,8 @@
 #include "core/string_builder.h"
 #include "hal/audio.h"
 #include "hal/clock.h"
+#include "hal/storage.h"
+#include "sound/autoeq.h"
 #include "ui/header.h"
 #include "ui/label.h"
 #include "ui/list_navigation.h"
@@ -39,7 +41,9 @@ enum {
     STACK_KNOB_WIDTH = 4,
     STACK_KNOB_HEIGHT = 16,
     STACK_HINT_GAP = 8,
-    EQ_CUT_CAPACITY = 16
+    EQ_CUT_CAPACITY = 16,
+    AUTOEQ_CHUNK_BYTES = 128,
+    AUTOEQ_MAX_BYTES = 16384
 };
 
 typedef struct HintLines {
@@ -102,13 +106,58 @@ static void use_preset(const EqualizerConfig *config, EqualizerPreset preset)
 static int preset_count(const void *context)
 {
     (void)context;
-    return EQUALIZER_PRESET_COUNT;
+    return EQUALIZER_PRESET_COUNT + 1;
 }
 
 static const char *preset_label(const void *context, int index)
 {
     (void)context;
-    return i18n_text(PRESET_NAMES[index]);
+    return i18n_text(index < EQUALIZER_PRESET_COUNT ? PRESET_NAMES[index] : STR_EQ_AUTOEQ_ROW);
+}
+
+static bool read_autoeq(int8_t gains[EQUALIZER_CUSTOM_BANDS])
+{
+    static const char *const NAMES[] = {"/AutoEQ.txt", "/GraphicEQ.txt", "/ParametricEQ.txt",
+                                        "/FixedBandEQ.txt"};
+    for (size_t name = 0; name < sizeof NAMES / sizeof NAMES[0]; name++) {
+        HalFile file;
+        if (!hal_file_open(&file, NAMES[name])) {
+            continue;
+        }
+        AutoEq fit;
+        autoeq_begin(&fit);
+        char chunk[AUTOEQ_CHUNK_BYTES];
+        uint32_t limit = file.size < AUTOEQ_MAX_BYTES ? file.size : AUTOEQ_MAX_BYTES;
+        bool read = true;
+        for (uint32_t offset = 0; read && offset < limit; offset += sizeof chunk) {
+            uint32_t length = limit - offset < sizeof chunk ? limit - offset : sizeof chunk;
+            read = hal_file_read(file, offset, chunk, length);
+            if (read) {
+                autoeq_feed(&fit, chunk, length);
+            }
+        }
+        hal_file_close(&file);
+        return read && autoeq_finish(&fit, gains);
+    }
+    return false;
+}
+
+static ScreenAction import_autoeq(EqualizerScreen *equalizer)
+{
+    int8_t gains[EQUALIZER_CUSTOM_BANDS];
+    if (!read_autoeq(gains)) {
+        toast_show(equalizer->config.toast, i18n_text(STR_EQ_AUTOEQ_MISSING),
+                   hal_clock_milliseconds());
+        return screen_action_none();
+    }
+    int8_t *custom = choice_of(&equalizer->config)->custom_gains;
+    for (int band = 0; band < EQUALIZER_CUSTOM_BANDS; band++) {
+        custom[band] = gains[band];
+    }
+    choice_of(&equalizer->config)->preset = EQUALIZER_PRESET_CUSTOM;
+    equalizer_store_apply(equalizer->config.store);
+    toast_show(equalizer->config.toast, i18n_text(STR_EQ_AUTOEQ_LOADED), hal_clock_milliseconds());
+    return screen_action_push(&equalizer->editor.screen);
 }
 
 static const char *preset_mark(const void *context, int index)
@@ -129,6 +178,9 @@ static ScreenAction choose_preset(void *context, int index)
     if (index == EQUALIZER_PRESET_CUSTOM) {
         return screen_action_push(&equalizer->editor.screen);
     }
+    if (index == EQUALIZER_PRESET_COUNT) {
+        return import_autoeq(equalizer);
+    }
     return screen_action_pop();
 }
 
@@ -137,7 +189,9 @@ static ScreenAction handle_picker_key(void *context, KeyEvent event, uint32_t no
     EqualizerScreen *equalizer = context;
     ListSelection selection = {.select = choose_preset, .hold = NULL, .context = equalizer};
     ScreenAction action = list_navigation_handle(&equalizer->list, event, now_ms, selection);
-    use_preset(&equalizer->config, (EqualizerPreset)equalizer->list.selected);
+    if (equalizer->list.selected < EQUALIZER_PRESET_COUNT) {
+        use_preset(&equalizer->config, (EqualizerPreset)equalizer->list.selected);
+    }
     return leave(&equalizer->config, action);
 }
 

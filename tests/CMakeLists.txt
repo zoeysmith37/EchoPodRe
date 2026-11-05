@@ -18,6 +18,7 @@ echo_add_unit_test(NAME test_frame_stats SOURCES core/test_frame_stats.c LIBRARI
 echo_add_unit_test(NAME test_key_tracker SOURCES core/test_key_tracker.c LIBRARIES echo_core)
 echo_add_unit_test(NAME test_utf8 SOURCES core/test_utf8.c LIBRARIES echo_core)
 echo_add_unit_test(NAME test_i18n SOURCES core/test_i18n.c LIBRARIES echo_core)
+echo_add_unit_test(NAME test_wall_time SOURCES core/test_wall_time.c LIBRARIES echo_core)
 string(REPLACE ";" "|" ECHO_LANGUAGE_PACK_PATHS "${ECHO_LANGUAGE_PACK_FILES}")
 echo_add_unit_test(NAME test_language_packs SOURCES core/test_language_packs.c LIBRARIES echo_core echo_settings)
 target_compile_definitions(test_language_packs PRIVATE ECHO_LANGUAGE_PACK_PATHS="${ECHO_LANGUAGE_PACK_PATHS}")
@@ -64,7 +65,12 @@ echo_add_unit_test(NAME test_equalizer
     SOURCES dsp/test_equalizer.c
     LIBRARIES echo_dsp $<$<PLATFORM_ID:Linux>:m>
 )
+echo_add_unit_test(NAME test_spectrum
+    SOURCES dsp/test_spectrum.c
+    LIBRARIES echo_dsp $<$<PLATFORM_ID:Linux>:m>
+)
 echo_add_unit_test(NAME test_equalizer_file SOURCES sound/test_equalizer_file.c LIBRARIES echo_sound)
+echo_add_unit_test(NAME test_autoeq SOURCES sound/test_autoeq.c LIBRARIES echo_sound)
 
 foreach(library_test block_cache library library_browse favorites covers sort_key track_fields playlist_reader music_fingerprint)
     echo_add_unit_test(NAME test_${library_test}
@@ -96,6 +102,11 @@ echo_add_unit_test(NAME test_track_tags
     LIBRARIES echo_library_fixtures
 )
 target_compile_definitions(test_track_tags PRIVATE ECHO_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+echo_add_unit_test(NAME test_tag_text
+    SOURCES library/test_tag_text.c
+    LIBRARIES echo_library_scan
+    PRIVATE_INCLUDES ${PROJECT_SOURCE_DIR}/src/library
+)
 echo_add_unit_test(NAME test_cover_build
     SOURCES library/test_cover_build.c
     LIBRARIES echo_library_scan
@@ -199,6 +210,11 @@ echo_add_unit_test(NAME test_bluetooth_link
 )
 echo_add_unit_test(NAME test_bluetooth_screen
     SOURCES app/test_bluetooth_screen.c app/fake_hal.c
+    LIBRARIES echo_app echo_library_scan
+    PRIVATE_INCLUDES ${PROJECT_SOURCE_DIR}/src/app
+)
+echo_add_unit_test(NAME test_clock_screen
+    SOURCES app/test_clock_screen.c app/fake_hal.c
     LIBRARIES echo_app echo_library_scan
     PRIVATE_INCLUDES ${PROJECT_SOURCE_DIR}/src/app
 )
@@ -315,7 +331,7 @@ if(ECHO_BUILD_SIM)
     )
     echo_add_unit_test(NAME test_sim_glyphs
         SOURCES sim/test_sim_glyphs.c
-        LIBRARIES echo_sim_glyphs echo_fonts
+        LIBRARIES echo_sim_glyphs echo_fonts echo_ui
     )
     target_compile_definitions(test_sim_storage PRIVATE
         ECHO_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"

@@ -1,6 +1,8 @@
 #include "ui/status_bar.h"
 
+#include "core/i18n.h"
 #include "core/string_builder.h"
+#include "core/wall_time.h"
 #include "gfx/text.h"
 #include "ui/icons.h"
 #include "ui/label.h"
@@ -99,6 +101,60 @@ Rect status_bar_percent_area(const Theme *theme, const char *text, bool charging
     return (Rect){beside.x - percent_gap(theme) - width, beside.y, width, beside.height};
 }
 
+void status_bar_volume_text(int half_db, char *text, size_t capacity)
+{
+    StringBuilder builder = string_builder_make(text, capacity);
+    if (half_db < 0) {
+        string_builder_append(&builder, i18n_text(STR_VOLUME_MUTED));
+        return;
+    }
+    int rounded = (half_db + 1) / 2;
+    if (rounded > 0) {
+        string_builder_append_char(&builder, '-');
+    }
+    string_builder_append_unsigned(&builder, (unsigned)rounded);
+    string_builder_append(&builder, " dB");
+}
+
+Rect status_bar_volume_area(const Theme *theme, const char *text)
+{
+    Rect playback = status_bar_playback_area(theme);
+    int width = text_width(theme->fonts.small, text);
+    return (Rect){playback.x - theme->metrics.padding - width, playback.y, width, playback.height};
+}
+
+Rect status_bar_clock_area(const Theme *theme, const char *text)
+{
+    Rect volume = status_bar_volume_area(theme, "-99 dB");
+    int width = text_width(theme->fonts.small, text);
+    return (Rect){volume.x - theme->metrics.padding - width, volume.y, width, volume.height};
+}
+
+static void draw_clock(Canvas *canvas, const Theme *theme, StatusBarState state)
+{
+    char text[WALL_TIME_TEXT_CAPACITY];
+    WallTime time = {.year = WALL_TIME_FIRST_YEAR,
+                     .month = 1,
+                     .day = 1,
+                     .hour = state.clock_hour,
+                     .minute = state.clock_minute};
+    wall_time_clock_text(time, text, sizeof text);
+    Rect area = status_bar_clock_area(theme, text);
+    TextStyle style = {.font = theme->fonts.small, .color = theme->colors.header_text};
+    label_draw(canvas, style,
+               (Label){.area = label_centered_area(style.font, area, text), .text = text});
+}
+
+static void draw_volume(Canvas *canvas, const Theme *theme, int half_db)
+{
+    char text[STATUS_BAR_VOLUME_CAPACITY];
+    status_bar_volume_text(half_db, text, sizeof text);
+    Rect area = status_bar_volume_area(theme, text);
+    TextStyle style = {.font = theme->fonts.small, .color = theme->colors.header_text};
+    label_draw(canvas, style,
+               (Label){.area = label_centered_area(style.font, area, text), .text = text});
+}
+
 static void draw_percent(Canvas *canvas, const Theme *theme, uint8_t percent, bool charging)
 {
     char text[STATUS_BAR_PERCENT_CAPACITY];
@@ -157,6 +213,12 @@ void status_bar_draw(Canvas *canvas, const Theme *theme, StatusBarState state)
         Color tint =
             state.bluetooth == STATUS_BLUETOOTH_CONNECTED ? color : theme->colors.text_tertiary;
         icon_draw_bluetooth(canvas, status_bar_bluetooth_area(theme), tint);
+    }
+    if (state.clock_known) {
+        draw_clock(canvas, theme, state);
+    }
+    if (state.volume_known) {
+        draw_volume(canvas, theme, state.volume_half_db);
     }
     if (state.battery_known) {
         draw_battery(canvas, theme, state);

@@ -124,6 +124,8 @@ void hal_audio_pause(void);
 void hal_audio_resume(void);
 void hal_audio_seek(uint32_t position_ms);
 void hal_audio_set_volume(uint8_t level);
+int hal_audio_volume_half_db(void);
+bool hal_audio_peek(int16_t *mono, uint32_t count);
 void hal_audio_set_gain(HalAudioGain gain);
 void hal_audio_set_filter(uint8_t filter);
 void hal_audio_set_balance(uint8_t balance);

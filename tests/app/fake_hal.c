@@ -32,6 +32,9 @@ typedef struct FakeAudio {
     int seek_count;
     uint32_t last_seek_ms;
     uint8_t volume;
+    bool peek_ready;
+    int16_t peek_level;
+    int peek_count;
     HalAudioGain gain;
     uint8_t filter;
     uint8_t balance;
@@ -123,6 +126,8 @@ typedef struct FakeHal {
     int bluetooth_disconnect_count;
     HalUsbMode usb_mode;
     uint8_t dac_volume;
+    WallTime wall_time;
+    bool wall_present;
 } FakeHal;
 
 static FakeHal fake;
@@ -479,6 +484,34 @@ void hal_audio_seek(uint32_t position_ms)
 void hal_audio_set_volume(uint8_t level)
 {
     fake.audio.volume = level;
+}
+
+bool hal_audio_peek(int16_t *mono, uint32_t count)
+{
+    if (!fake.audio.peek_ready) {
+        return false;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        mono[index] = fake.audio.peek_level;
+    }
+    fake.audio.peek_count++;
+    return true;
+}
+
+void fake_hal_audio_set_peek(bool ready, int16_t level)
+{
+    fake.audio.peek_ready = ready;
+    fake.audio.peek_level = level;
+}
+
+int fake_hal_audio_peek_count(void)
+{
+    return fake.audio.peek_count;
+}
+
+int hal_audio_volume_half_db(void)
+{
+    return fake.audio.volume == 0 ? -1 : 2 * (HAL_AUDIO_VOLUME_MAX - fake.audio.volume);
 }
 
 void hal_audio_set_gain(HalAudioGain gain)
@@ -1133,4 +1166,33 @@ bool hal_language_pack(uint32_t language, const uint8_t **pack, uint32_t *size)
 const void *hal_system_load_rescan_code(void)
 {
     return &LIBRARY_SCAN_ENTRY;
+}
+
+bool hal_wall_clock_read(WallTime *time)
+{
+    if (!fake.wall_present || !wall_time_valid(fake.wall_time)) {
+        return false;
+    }
+    *time = fake.wall_time;
+    return true;
+}
+
+bool hal_wall_clock_write(WallTime time)
+{
+    if (!fake.wall_present || !wall_time_valid(time)) {
+        return false;
+    }
+    fake.wall_time = time;
+    return true;
+}
+
+void fake_hal_set_wall_clock(bool present, WallTime time)
+{
+    fake.wall_present = present;
+    fake.wall_time = time;
+}
+
+WallTime fake_hal_wall_clock(void)
+{
+    return fake.wall_time;
 }

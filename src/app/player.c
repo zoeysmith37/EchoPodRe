@@ -65,6 +65,25 @@ static bool current_track(const Player *player, uint16_t *track)
     return play_queue_current(&player->queue, track);
 }
 
+static RepeatMode queue_repeat(const Player *player)
+{
+    bool endless = player->shuffle == SHUFFLE_ENDLESS && !player->spoken;
+    return endless && player->repeat == REPEAT_OFF ? REPEAT_ALL : player->repeat;
+}
+
+static bool wraps(const Player *player)
+{
+    return queue_repeat(player) == REPEAT_ALL;
+}
+
+static PlayQueuePlan endless_if_chosen(PlayQueuePlan plan)
+{
+    if (plan.shuffle == SHUFFLE_ENDLESS) {
+        plan.source = browse_root_query(BROWSE_ALL_SONGS);
+    }
+    return plan;
+}
+
 static bool upcoming_track(Player *player, PlayQueueCursor *cursor, uint16_t *track)
 {
     if (player->repeat == REPEAT_ONE && player->from_up_next) {
@@ -77,7 +96,7 @@ static bool upcoming_track(Player *player, PlayQueueCursor *cursor, uint16_t *tr
         return true;
     }
     player->next_source = PLAYER_NEXT_FROM_QUEUE;
-    return play_queue_upcoming(&player->queue, player->repeat, cursor) &&
+    return play_queue_upcoming(&player->queue, queue_repeat(player), cursor) &&
            play_queue_track_at(&player->queue, *cursor, track);
 }
 
@@ -250,8 +269,8 @@ bool player_play_from(Player *player, PlayerListStart start)
                           .anchor_track = item.index,
                           .shuffle = start.in_order ? SHUFFLE_OFF : player->shuffle,
                           .seed = start.seed};
-    if (!play_queue_build(&player->queue, player->library, plan) ||
-        !start_playable(player, 0, 1, player->repeat == REPEAT_ALL)) {
+    if (!play_queue_build(&player->queue, player->library, endless_if_chosen(plan)) ||
+        !start_playable(player, 0, 1, wraps(player))) {
         return false;
     }
     save_later(player);
@@ -321,7 +340,7 @@ void player_skip(Player *player, int direction)
         restart_track(player);
         return;
     }
-    bool wrap = direction > 0 ? player->repeat != REPEAT_OFF : player->repeat == REPEAT_ALL;
+    bool wrap = direction > 0 ? queue_repeat(player) != REPEAT_OFF : wraps(player);
     if (!move_and_start(player, direction, wrap) && direction < 0) {
         restart_track(player);
     }
@@ -364,7 +383,8 @@ void player_set_shuffle(Player *player, ShuffleMode shuffle, uint32_t seed)
     }
     plan.shuffle = player->spoken ? SHUFFLE_OFF : shuffle;
     plan.seed = seed;
-    if (play_queue_build(&player->queue, player->library, plan) && player->loaded) {
+    if (play_queue_build(&player->queue, player->library, endless_if_chosen(plan)) &&
+        player->loaded) {
         queue_upcoming(player);
     }
     save_later(player);
@@ -467,7 +487,7 @@ bool player_jump_to_queue(Player *player, PlayQueueCursor cursor)
     save_up_next(player);
     player->from_up_next = false;
     play_queue_move_to(&player->queue, cursor);
-    bool started = start_playable(player, 0, 1, player->repeat == REPEAT_ALL);
+    bool started = start_playable(player, 0, 1, wraps(player));
     save_later(player);
     return started;
 }

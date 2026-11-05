@@ -18,6 +18,7 @@ add_executable(echo_device
     board/libc.c
     board/loop_bench.c
     board/main.c
+    board/rtc.c
     board/mmc.c
     board/overlay.c
     board/panic.c
@@ -157,6 +158,7 @@ if(CMAKE_CROSSCOMPILING)
         board/jack.c
         board/language.c
         board/main.c
+        board/rtc.c
         board/overlay.c
         board/panic.c
         board/power.c

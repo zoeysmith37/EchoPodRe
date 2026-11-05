@@ -11,6 +11,7 @@ add_library(echo_core STATIC
     random.c
     string_builder.c
     utf8.c
+    wall_time.c
 )
 target_include_directories(echo_core PUBLIC include)
 target_link_libraries(echo_core PRIVATE echo_options)

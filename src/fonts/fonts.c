@@ -159,7 +159,7 @@ const Font FONT_GALMURI_9 = {
     .bitmap_size = 1713,
     .ascent = 10,
     .descent = 1,
-    .pack_faces = {3, 2},
+    .pack_faces = {3, 5},
 };
 
 static const uint8_t GALMURI_11_BITMAP[] = {
@@ -389,5 +389,5 @@ const Font FONT_GALMURI_11 = {
     .bitmap_size = 2842,
     .ascent = 12,
     .descent = 2,
-    .pack_faces = {4, 2},
+    .pack_faces = {4, 1},
 };

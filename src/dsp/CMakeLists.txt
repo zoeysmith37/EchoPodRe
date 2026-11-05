@@ -1,4 +1,4 @@
-add_library(echo_dsp STATIC equalizer.c equalizer_design.c)
+add_library(echo_dsp STATIC equalizer.c equalizer_design.c spectrum.c)
 target_include_directories(echo_dsp PUBLIC include)
 target_link_libraries(echo_dsp PRIVATE echo_options)
 if(CMAKE_CROSSCOMPILING)

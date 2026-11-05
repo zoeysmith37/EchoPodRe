@@ -6,6 +6,7 @@
 #include "core/power_policy.h"
 #include "player.h"
 #include "screens/bluetooth_screen.h"
+#include "screens/clock_screen.h"
 #include "screens/equalizer_screen.h"
 #include "settings_store.h"
 #include "ui/choice_screen.h"
@@ -18,7 +19,8 @@ enum {
     SETTINGS_BLUETOOTH_ITEM = 2,
     SETTINGS_EQUALIZER_ITEM = 3,
     SETTINGS_RESCAN_ITEM = 15,
-    SETTINGS_ITEM_COUNT = SETTINGS_CHOICE_COUNT + 3
+    SETTINGS_CLOCK_ITEM = SETTINGS_CHOICE_COUNT + 3,
+    SETTINGS_ITEM_COUNT = SETTINGS_CHOICE_COUNT + 4
 };
 
 typedef struct SettingsContext {
@@ -29,6 +31,7 @@ typedef struct SettingsContext {
     bool *rescan_requested;
     BluetoothScreen *bluetooth;
     EqualizerScreen *equalizer;
+    ClockScreen *clock;
     int sleep_option;
 } SettingsContext;
 

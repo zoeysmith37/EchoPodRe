@@ -100,7 +100,7 @@ static void the_usb_mode_and_dac_volume_are_saved_at_bytes_fifteen_and_sixteen(v
     Settings settings = custom_settings();
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
-    CHECK_EQUAL(8, bytes[VERSION_FIELD]);
+    CHECK_EQUAL(9, bytes[VERSION_FIELD]);
     CHECK_EQUAL(USB_MODE_DAC, bytes[USB_MODE_FIELD]);
     CHECK_EQUAL(37, bytes[DAC_VOLUME_FIELD]);
 }
@@ -223,7 +223,7 @@ static void a_newer_version_is_rejected(void)
     Settings settings = custom_settings();
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
-    bytes[VERSION_FIELD] = 9;
+    bytes[VERSION_FIELD] = 10;
     rewrite_checksum(bytes);
     CHECK(!settings_decode(bytes, sizeof bytes, &settings));
 }
@@ -252,6 +252,34 @@ static void a_version_seven_file_loads_with_the_first_accent(void)
     CHECK(settings_decode(bytes, sizeof bytes, &decoded));
     CHECK_EQUAL(0, decoded.accent);
     CHECK_EQUAL(ORIENTATION_PORTRAIT_FLIPPED, decoded.orientation);
+}
+
+static void the_visualiser_takes_the_top_bit_of_byte_seventeen(void)
+{
+    Settings settings = custom_settings();
+    settings.accent = 5;
+    settings.visualiser = true;
+    uint8_t bytes[SETTINGS_FILE_SIZE];
+    settings_encode(&settings, bytes);
+    CHECK_EQUAL(0x80 | 5 << 4 | ORIENTATION_PORTRAIT_FLIPPED, bytes[ORIENTATION_FIELD]);
+    Settings decoded;
+    CHECK(settings_decode(bytes, sizeof bytes, &decoded));
+    CHECK(decoded.visualiser);
+    CHECK_EQUAL(5, decoded.accent);
+}
+
+static void a_version_eight_file_shows_the_cover(void)
+{
+    Settings settings = custom_settings();
+    settings.accent = 2;
+    uint8_t bytes[SETTINGS_FILE_SIZE];
+    settings_encode(&settings, bytes);
+    bytes[VERSION_FIELD] = 8;
+    rewrite_checksum(bytes);
+    Settings decoded;
+    CHECK(settings_decode(bytes, sizeof bytes, &decoded));
+    CHECK(!decoded.visualiser);
+    CHECK_EQUAL(2, decoded.accent);
 }
 
 static void an_unknown_accent_is_rejected(void)
@@ -392,6 +420,8 @@ int main(void)
         TEST_CASE(the_accent_shares_byte_seventeen_with_the_orientation),
         TEST_CASE(a_version_seven_file_loads_with_the_first_accent),
         TEST_CASE(an_unknown_accent_is_rejected),
+        TEST_CASE(the_visualiser_takes_the_top_bit_of_byte_seventeen),
+        TEST_CASE(a_version_eight_file_shows_the_cover),
         TEST_CASE(the_filter_and_balance_share_byte_nineteen),
         TEST_CASE(a_version_six_file_loads_with_the_first_filter_and_centred_balance),
         TEST_CASE(an_unknown_filter_or_balance_is_rejected),

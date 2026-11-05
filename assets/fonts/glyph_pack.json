@@ -1,10 +1,11 @@
 {
   "faces": [
     {
-      "name": "cjk_16",
-      "file": "noto-cjk/NotoSansCJKsc-Regular.otf",
-      "size": 16,
-      "character_sets": ["hangul", "hanzi", "kanji", "kana", "cjk_punctuation", "fullwidth"]
+      "name": "galmuri_11_cjk",
+      "file": "galmuri-cjk/Galmuri11.ttf",
+      "size": 12,
+      "character_sets": ["hangul", "hanzi", "kanji", "kana", "cjk_punctuation", "fullwidth"],
+      "fallback_pack_file": "../../src/fonts/packs/cjk_12.bin"
     },
     {
       "name": "cjk_12",
@@ -27,10 +28,11 @@
       "ranges": [[160, 383], [416, 417], [431, 432], [536, 539], [880, 1023], [1024, 1279], [7840, 7929]]
     },
     {
-      "name": "inter_semibold_16_latin1",
-      "file": "inter/Inter-SemiBold.ttf",
-      "size": 16,
-      "ranges": [[160, 383], [416, 417], [431, 432], [536, 539], [880, 1023], [1024, 1279], [7840, 7929]]
+      "name": "galmuri_9_cjk",
+      "file": "galmuri-cjk/Galmuri9.ttf",
+      "size": 10,
+      "character_sets": ["hangul", "hanzi", "kanji", "kana", "cjk_punctuation", "fullwidth"],
+      "fallback_pack_file": "../../src/fonts/packs/cjk_12.bin"
     }
   ],
   "character_sets": {

@@ -27,6 +27,7 @@ enum {
     RING_WORDS = RING_BLOCKS * BLOCK_WORDS,
     WORDS_PER_FRAME = 2,
     RING_FRAMES = RING_WORDS / WORDS_PER_FRAME,
+    PEEK_SHIFT = 17,
     PREFILL_DIVISOR = 10,
     PREFILL_TIMEOUT_MS = 1000,
     FILL_BUDGET_BYTES = 8192,
@@ -497,6 +498,33 @@ static void apply_volume(void)
         uint32_t value = dac_volume_value(volume_level, output_curve()) + extra_attenuation;
         dac_path_set_volume(value < DAC_VOLUME_MUTED ? (uint8_t)value : DAC_VOLUME_MUTED);
     }
+}
+
+bool hal_audio_peek(int16_t *mono, uint32_t count)
+{
+    uint32_t frames = ring_words / WORDS_PER_FRAME;
+    if (!transferring || tone_active || count == 0 || count > frames) {
+        return false;
+    }
+    uint32_t position =
+        dma_loop_position(dmac_source(), ring_address(), ring_words) / WORDS_PER_FRAME;
+    uint32_t frame = (position + frames - count) % frames;
+    for (uint32_t index = 0; index < count; index++) {
+        int32_t left = (int32_t)music_ring[WORDS_PER_FRAME * frame];
+        int32_t right = (int32_t)music_ring[WORDS_PER_FRAME * frame + 1];
+        mono[index] = (int16_t)((left >> PEEK_SHIFT) + (right >> PEEK_SHIFT));
+        frame = frame + 1 == frames ? 0 : frame + 1;
+    }
+    return true;
+}
+
+int hal_audio_volume_half_db(void)
+{
+    if (!volume_set || volume_level == 0) {
+        return -1;
+    }
+    uint32_t value = dac_volume_value(volume_level, output_curve()) + extra_attenuation;
+    return value < DAC_VOLUME_MUTED ? (int)value : -1;
 }
 
 void hal_audio_set_volume(uint8_t level)
