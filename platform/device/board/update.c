@@ -108,9 +108,10 @@ static void install(const UpdateFile *update, const UpdateStorage *storage, bool
     if (updater_install(update, storage, (UpdateProgress){report, NULL})) {
         app_show_notice(i18n_text(stock ? STR_UPDATE_FIIO_INSTALLED : STR_UPDATE_INSTALLED),
                         i18n_text(STR_UPDATE_UNPLUG_AND_RESTART));
-    } else {
-        app_show_notice(i18n_text(STR_UPDATE_FAILED), i18n_text(STR_UPDATE_RETRY));
+        board_wait_for_key();
+        board_power_cut();
     }
+    app_show_notice(i18n_text(STR_UPDATE_FAILED), i18n_text(STR_UPDATE_RETRY));
     board_wait_for_key();
 }
 

@@ -218,7 +218,7 @@ Podcasts/
 1. Copy the new `HIFIEC90.IMG` to the top level of internal storage.
 2. Eject both drives. The player checks the file and shows "Installing update", then "Update installed".
 3. Unplug, then hold Power to turn the player off, and switch it on again.
-
+3. Unplug and press any key: the player turns itself off. Hold Power to start the new firmware. Until it restarts, the old firmware is still running and can't show Japanese text or play music, so it switches off rather than carry on.
 ## Going back to FiiO's firmware
 
 1. Download FiiO's firmware for the **8 GB** Echo Mini from FiiO's website and unzip it.
