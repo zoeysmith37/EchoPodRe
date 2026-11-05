@@ -5,8 +5,8 @@ enum {
     PWM_HZ = 10000
 };
 
-static const uint8_t PERCENT_FOR_LEVEL[HAL_DISPLAY_BRIGHTNESS_MAX] = {8,  12, 17, 23, 30,
-                                                                      39, 50, 63, 80, 100};
+static const uint8_t PERCENT_FOR_LEVEL[HAL_DISPLAY_BRIGHTNESS_MAX] = {5,  8,  12, 17, 23,
+                                                                      30, 39, 50, 70, 100};
 
 uint32_t backlight_percent(uint8_t level)
 {
