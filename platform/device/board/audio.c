@@ -120,8 +120,11 @@ static uint32_t larger(uint32_t a, uint32_t b)
 
 static uint32_t last_pump_us;
 
+static bool pumping;
+
 static void pump(uint32_t consumed_frames)
 {
+    pumping = true;
     uint32_t frames = audio_engine_stats(&engine).frames;
     read_us_pending = 0;
     uint32_t decode_started_us = hal_clock_microseconds();
@@ -135,6 +138,7 @@ static void pump(uint32_t consumed_frames)
     audio_engine_pump(&engine, consumed_frames);
     uint32_t elapsed_us = hal_clock_microseconds() - decode_started_us;
     stats.busy_us += elapsed_us;
+    pumping = false;
     if (audio_engine_stats(&engine).frames == frames) {
         return;
     }
@@ -932,7 +936,7 @@ void board_audio_keep_up(void)
 {
     static bool keeping;
     bool decoded_ahead = using_core1 && (source_kind == SOURCE_FLAC || source_kind == SOURCE_MP3);
-    if (keeping || !decoded_ahead || !engine_ready || !transferring || tone_active ||
+    if (keeping || pumping || !decoded_ahead || !engine_ready || !transferring || tone_active ||
         stream_service != NULL) {
         return;
     }
