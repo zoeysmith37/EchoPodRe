@@ -161,7 +161,7 @@ static const FadeTiming SPLASH_TIMING = {.fade_ms = 300, .hold_ms = 200, .rising
 static const uint32_t SCREEN_ON_CLOCK_MHZ = 200;
 static const uint32_t IDLE_CLOCK_MHZ = 96;
 static const uint32_t LIGHT_RATE_HZ = 44100;
-static const uint32_t PLAYING_SWITCH_GAP_MS = 10000;
+static const uint32_t PLAYING_SWITCH_GAP_MS = 1000;
 static const FadeTiming GOODBYE_TIMING = {.fade_ms = 200, .hold_ms = 100, .rising = false};
 static const char SPLASH_TEXT[] = "EchoPod";
 static const char GOODBYE_TEXT[] = "Goodbye";

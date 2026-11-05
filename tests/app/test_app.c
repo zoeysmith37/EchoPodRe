@@ -699,18 +699,18 @@ static void with_the_screen_off_the_cpu_drops_to_96_mhz_once_audio_is_down(void)
     CHECK_EQUAL(200, hal_system_clock_mhz());
 }
 
-static void light_tracks_play_at_96_mhz_and_switch_at_most_every_ten_seconds(void)
+static void light_tracks_play_at_96_mhz_and_switch_at_most_once_a_second(void)
 {
     start_app_with_library();
     play_first_album_track();
     fake_hal_audio_set_format((HalAudioFormat){.codec = HAL_AUDIO_CODEC_MP3, .sample_rate = 44100});
-    wait_ms(10000);
+    wait_ms(1000);
     CHECK_EQUAL(96, hal_system_clock_mhz());
     fake_hal_audio_set_format(
         (HalAudioFormat){.codec = HAL_AUDIO_CODEC_FLAC, .sample_rate = 96000});
     step();
     CHECK_EQUAL(96, hal_system_clock_mhz());
-    wait_ms(10000);
+    wait_ms(1000);
     CHECK_EQUAL(200, hal_system_clock_mhz());
 }
 
@@ -1988,7 +1988,7 @@ int main(void)
         TEST_CASE(waking_lights_the_kept_frame_at_once_then_draws),
         TEST_CASE(the_clock_never_changes_with_the_screen_while_audio_is_up),
         TEST_CASE(with_the_screen_off_the_cpu_drops_to_96_mhz_once_audio_is_down),
-        TEST_CASE(light_tracks_play_at_96_mhz_and_switch_at_most_every_ten_seconds),
+        TEST_CASE(light_tracks_play_at_96_mhz_and_switch_at_most_once_a_second),
         TEST_CASE(the_player_turns_itself_off_after_five_idle_minutes_on_battery),
         TEST_CASE(playing_or_usb_power_keeps_the_player_on),
         TEST_CASE(the_screen_turns_off_after_the_timeout),
