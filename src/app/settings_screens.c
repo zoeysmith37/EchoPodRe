@@ -13,17 +13,6 @@ static const StringId SHUFFLE_OPTIONS[SHUFFLE_MODE_COUNT] = {STR_OFF, STR_SETTIN
                                                              STR_MENU_ALBUMS, STR_SETTINGS_ENDLESS};
 static const StringId REPEAT_OPTIONS[REPEAT_MODE_COUNT] = {STR_OFF, STR_SETTINGS_ONE,
                                                            STR_SETTINGS_ALL};
-static const StringId SLEEP_OPTIONS[SLEEP_TIMER_OPTION_COUNT] = {STR_OFF,
-                                                                 STR_SETTINGS_MINUTES_15,
-                                                                 STR_SETTINGS_MINUTES_30,
-                                                                 STR_SETTINGS_MINUTES_45,
-                                                                 STR_SETTINGS_MINUTES_60,
-                                                                 STR_SETTINGS_MINUTES_90,
-                                                                 STR_SETTINGS_MINUTES_120};
-static const StringId SLEEP_MESSAGES[SLEEP_TIMER_OPTION_COUNT] = {
-    STR_SETTINGS_SLEEP_OFF,   STR_SETTINGS_SLEEP_IN_15, STR_SETTINGS_SLEEP_IN_30,
-    STR_SETTINGS_SLEEP_IN_45, STR_SETTINGS_SLEEP_IN_60, STR_SETTINGS_SLEEP_IN_90,
-    STR_SETTINGS_SLEEP_IN_120};
 static const StringId AUTO_OFF_OPTIONS[AUTO_OFF_OPTION_COUNT] = {
     STR_OFF, STR_SETTINGS_MINUTES_1, STR_SETTINGS_MINUTES_5, STR_SETTINGS_MINUTES_10};
 static const StringId TIMEOUT_OPTIONS[SCREEN_TIMEOUT_OPTION_COUNT] = {
@@ -101,26 +90,6 @@ static void choose_repeat(void *context, int index)
     SettingsContext *settings = context;
     player_set_repeat(settings->player, (RepeatMode)index);
     save(settings);
-}
-
-static int current_sleep(const void *context)
-{
-    const SettingsContext *settings = context;
-    return settings->power->sleep_timer_active ? settings->sleep_option : 0;
-}
-
-static void choose_sleep(void *context, int index)
-{
-    SettingsContext *settings = context;
-    uint32_t now_ms = hal_clock_milliseconds();
-    uint32_t minutes = settings_sleep_option_minutes(index);
-    settings->sleep_option = index;
-    if (minutes == 0) {
-        power_policy_cancel_sleep_timer(settings->power);
-    } else {
-        power_policy_start_sleep_timer(settings->power, minutes * MILLISECONDS_PER_MINUTE, now_ms);
-    }
-    toast_show(settings->toast, i18n_text(SLEEP_MESSAGES[index]), now_ms);
 }
 
 static int current_timeout(const void *context)
@@ -272,8 +241,6 @@ static const SettingChoice CHOICES[SETTINGS_CHOICE_COUNT] = {
      choose_shuffle, NULL},
     {STR_SETTINGS_REPEAT, REPEAT_OPTIONS, NULL, REPEAT_MODE_COUNT, current_repeat, choose_repeat,
      NULL},
-    {STR_SETTINGS_SLEEP_TIMER, SLEEP_OPTIONS, NULL, SLEEP_TIMER_OPTION_COUNT, current_sleep,
-     choose_sleep, NULL},
     {STR_SETTINGS_AUTO_OFF, AUTO_OFF_OPTIONS, NULL, AUTO_OFF_OPTION_COUNT, current_auto_off,
      choose_auto_off, NULL},
     {STR_SETTINGS_SCREEN_TIMEOUT, TIMEOUT_OPTIONS, NULL, SCREEN_TIMEOUT_OPTION_COUNT,
@@ -377,4 +344,18 @@ Screen *settings_screens_init(SettingsScreens *screens, SettingsContext context,
                        .item_count = SETTINGS_ITEM_COUNT,
                        .theme = theme};
     return menu_screen_init(&screens->menu, menu);
+}
+
+ScreenAction settings_screens_cycle(void *context)
+{
+    SettingsEntry *entry = context;
+    void *settings = &entry->owner->context;
+    entry->choice->choose(settings,
+                          (entry->choice->current(settings) + 1) % entry->choice->option_count);
+    return screen_action_none();
+}
+
+const char *settings_screens_value(const void *context)
+{
+    return choice_value(context);
 }

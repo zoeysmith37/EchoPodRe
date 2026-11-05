@@ -36,14 +36,13 @@ enum {
     HOME_NOW_PLAYING_INDEX = 3,
     SETTINGS_REPEAT_INDEX = 1,
     SETTINGS_EQUALIZER_INDEX = 3,
-    SETTINGS_SLEEP_INDEX = 4,
-    SETTINGS_TIMEOUT_INDEX = 6,
-    SETTINGS_BRIGHTNESS_INDEX = 7,
-    SETTINGS_ACCENT_INDEX = 8,
-    SETTINGS_GAIN_INDEX = 9,
-    SETTINGS_START_INDEX = 12,
+    SETTINGS_TIMEOUT_INDEX = 5,
+    SETTINGS_BRIGHTNESS_INDEX = 6,
+    SETTINGS_ACCENT_INDEX = 7,
+    SETTINGS_GAIN_INDEX = 8,
+    SETTINGS_START_INDEX = 11,
     SETTINGS_RESCAN_INDEX = 15,
-    SETTINGS_LANGUAGE_INDEX = 14,
+    SETTINGS_LANGUAGE_INDEX = 13,
     MUSIC_COVER_FLOW_INDEX = 0,
     MUSIC_PLAYLISTS_INDEX = 7,
     COVER_CENTER_X = 160,
@@ -1114,24 +1113,6 @@ static void a_rescan_keeps_the_stall_watch_fed(void)
     CHECK(fake_hal_keep_alive_count() > before);
 }
 
-static void the_sleep_timer_turns_the_player_off(void)
-{
-    start_app_with_library();
-    fake_hal_set_battery(
-        (HalBattery){.known = true, .percent = 80, .millivolts = 3900, .usb_power = true});
-    open_setting(SETTINGS_SLEEP_INDEX);
-    CHECK(title_is("Sleep timer"));
-    move_down(1);
-    tap(KEY_PLAY);
-    CHECK(app_toast_text() != NULL);
-    wait_ms(FIFTEEN_MINUTES_MS - 1000);
-    CHECK(!app_charging());
-    wait_ms(1000);
-    wait_ms(GOODBYE_MS);
-    CHECK_EQUAL(0, fake_hal_power_off_count());
-    CHECK(app_charging());
-}
-
 static const HalBattery ON_USB = {
     .known = true, .percent = 64, .millivolts = 3900, .usb_power = true, .charging = true};
 
@@ -1571,6 +1552,18 @@ static void now_playing_shows_the_album_cover(void)
     CHECK_EQUAL(0xF800, cover_probe());
 }
 
+static void toggle_view_from_the_options(int moves)
+{
+    hold(KEY_MENU);
+    CHECK(title_is("Options"));
+    move_down(moves);
+    tap(KEY_PLAY);
+    tap(KEY_BACK);
+    wait_ms(SLIDE_DURATION_MS);
+    step();
+    CHECK(title_is("Now Playing"));
+}
+
 static void holding_menu_on_now_playing_switches_to_the_visualiser(void)
 {
     start_app_with_library();
@@ -1579,8 +1572,7 @@ static void holding_menu_on_now_playing_switches_to_the_visualiser(void)
     step();
     CHECK_EQUAL(0xF800, cover_probe());
     fake_hal_audio_set_peek(true, 12000);
-    hold(KEY_MENU);
-    CHECK(title_is("Now Playing"));
+    toggle_view_from_the_options(2);
     int peeks = fake_hal_audio_peek_count();
     wait_ms(VISUALISER_PERIOD_MS);
     step();
@@ -1591,7 +1583,9 @@ static void holding_menu_on_now_playing_switches_to_the_visualiser(void)
     Settings settings;
     CHECK(saved_settings(&settings));
     CHECK(settings.visualiser);
-    hold(KEY_MENU);
+    toggle_view_from_the_options(0);
+    step();
+    wait_ms(VISUALISER_PERIOD_MS);
     step();
     CHECK_EQUAL(0xF800, cover_probe());
 }
@@ -1627,7 +1621,7 @@ static void the_visualiser_rests_while_the_screen_is_off(void)
     wait_ms(SLIDE_DURATION_MS);
     step();
     fake_hal_audio_set_peek(true, 12000);
-    hold(KEY_MENU);
+    toggle_view_from_the_options(2);
     wait_ms(VISUALISER_PERIOD_MS);
     step();
     tap(KEY_POWER);
@@ -1967,7 +1961,6 @@ int main(void)
         TEST_CASE(the_start_time_is_taken_when_the_first_frame_lights_the_screen),
         TEST_CASE(the_splash_ignores_keys_until_it_ends),
         TEST_CASE(the_splash_draws_over_the_home_screen),
-        TEST_CASE(the_sleep_timer_turns_the_player_off),
         TEST_CASE(a_refused_track_says_why_it_was_skipped),
         TEST_CASE(rescanning_without_a_card_says_so),
         TEST_CASE(a_rescan_of_an_empty_card_writes_an_empty_library),

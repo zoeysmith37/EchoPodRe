@@ -28,6 +28,7 @@ enum {
     HOME_ITEM_COUNT = 6,
     SHELF_COUNT = 2,
     MUSIC_ITEM_COUNT = 9,
+    PLAY_OPTION_COUNT = 4,
     DIAGNOSTICS_ITEM_COUNT = 17,
     START_PATH_CAPACITY = 2
 };
@@ -84,6 +85,8 @@ typedef struct AppScreens {
     MenuItem home_items[HOME_ITEM_COUNT];
     HomeArt home_art;
     MenuItem music_items[MUSIC_ITEM_COUNT];
+    MenuScreen play_options;
+    MenuItem play_option_items[PLAY_OPTION_COUNT];
     MenuItem diagnostics_items[DIAGNOSTICS_ITEM_COUNT];
 } AppScreens;
 

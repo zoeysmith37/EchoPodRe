@@ -29,7 +29,12 @@ enum {
     CLEAR_ROWS = 2,
     PWM_GATE = 0x90,
     PWM_RESET = 0x17,
-    PWM_RESET_MS = 1
+    PWM_RESET_MS = 1,
+    PANEL_WAKE_MS = 5,
+    PANEL_SLEEP_IN = 0x10,
+    PANEL_SLEEP_OUT = 0x11,
+    PANEL_DISPLAY_OFF = 0x28,
+    PANEL_DISPLAY_ON = 0x29
 };
 
 static const GpioPin BACKLIGHT = {2, 4};
@@ -291,9 +296,16 @@ void hal_display_set_power(bool on)
     backlight_on = on;
     ramping = false;
     if (on && !was_on) {
+        bus_command(NULL, PANEL_SLEEP_OUT);
+        board_delay_ms(PANEL_WAKE_MS);
+        bus_command(NULL, PANEL_DISPLAY_ON);
         start_fade_in();
     } else {
         apply_backlight();
+    }
+    if (was_on && !on) {
+        bus_command(NULL, PANEL_DISPLAY_OFF);
+        bus_command(NULL, PANEL_SLEEP_IN);
     }
     board_start_record_step_done();
 }

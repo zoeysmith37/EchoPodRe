@@ -297,11 +297,18 @@ bool now_playing_shows_visualiser(const NowPlayingScreen *now_playing)
     return settings != NULL && settings->settings.visualiser;
 }
 
-static void toggle_visualiser(NowPlayingScreen *now_playing)
+const char *now_playing_screen_view_value(const void *context)
 {
+    const NowPlayingScreen *now_playing = context;
+    return i18n_text(now_playing_shows_visualiser(now_playing) ? STR_ON : STR_OFF);
+}
+
+ScreenAction now_playing_screen_toggle_view(void *context)
+{
+    NowPlayingScreen *now_playing = context;
     SettingsStore *settings = now_playing->config.settings;
     if (settings == NULL) {
-        return;
+        return screen_action_none();
     }
     settings->settings.visualiser = !settings->settings.visualiser;
     for (int band = 0; band < SPECTRUM_BANDS; band++) {
@@ -309,6 +316,7 @@ static void toggle_visualiser(NowPlayingScreen *now_playing)
         now_playing->peaks[band] = 0;
     }
     settings_store_save(settings);
+    return screen_action_none();
 }
 
 static ScreenAction run_command(NowPlayingScreen *now_playing, NowPlayingCommand command)
@@ -336,8 +344,8 @@ static ScreenAction run_command(NowPlayingScreen *now_playing, NowPlayingCommand
         return now_playing->config.up_next != NULL ? screen_action_push(now_playing->config.up_next)
                                                    : screen_action_none();
     case NOW_PLAYING_VISUALISER:
-        toggle_visualiser(now_playing);
-        break;
+        return now_playing->config.options != NULL ? screen_action_push(now_playing->config.options)
+                                                   : now_playing_screen_toggle_view(now_playing);
     case NOW_PLAYING_HOME:
         now_playing->scrubbing = false;
         return screen_action_pop_to_root();
@@ -857,7 +865,7 @@ static const SoftKeys PLAYING_KEYS = {{
     [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_VOLUME_DOWN, STR_KEY_HOLD_PREVIOUS},
     [SOFT_KEY_VOLUME_UP] = {STR_KEY_VOLUME_UP, STR_KEY_HOLD_NEXT},
     [SOFT_KEY_PLAY] = {STR_KEY_PAUSE, STR_KEY_HOLD_SEEK},
-    [SOFT_KEY_MENU] = {STR_KEY_UP_NEXT, STR_KEY_HOLD_VIEW},
+    [SOFT_KEY_MENU] = {STR_KEY_UP_NEXT, STR_KEY_HOLD_MORE},
     [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
 }};
 
@@ -865,7 +873,7 @@ static const SoftKeys PAUSED_KEYS = {{
     [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_VOLUME_DOWN, STR_KEY_HOLD_PREVIOUS},
     [SOFT_KEY_VOLUME_UP] = {STR_KEY_VOLUME_UP, STR_KEY_HOLD_NEXT},
     [SOFT_KEY_PLAY] = {STR_KEY_PLAY, STR_KEY_HOLD_SEEK},
-    [SOFT_KEY_MENU] = {STR_KEY_UP_NEXT, STR_KEY_HOLD_VIEW},
+    [SOFT_KEY_MENU] = {STR_KEY_UP_NEXT, STR_KEY_HOLD_MORE},
     [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
 }};
 

@@ -61,6 +61,7 @@ typedef struct NowPlayingConfig {
     CoverCache *covers;
     Screen *up_next;
     SettingsStore *settings;
+    Screen *options;
 } NowPlayingConfig;
 
 typedef struct NowPlayingScreen {
@@ -99,3 +100,5 @@ bool now_playing_feedback_visible(NowPlayingFeedback feedback, uint32_t started_
 int now_playing_volume_width(uint8_t volume, int width);
 bool now_playing_shows_visualiser(const NowPlayingScreen *now_playing);
 Screen *now_playing_screen_init(NowPlayingScreen *now_playing, NowPlayingConfig config);
+ScreenAction now_playing_screen_toggle_view(void *context);
+const char *now_playing_screen_view_value(const void *context);

@@ -15,7 +15,7 @@
 #include "ui/toast.h"
 
 enum {
-    SETTINGS_CHOICE_COUNT = 14,
+    SETTINGS_CHOICE_COUNT = 13,
     SETTINGS_BLUETOOTH_ITEM = 2,
     SETTINGS_EQUALIZER_ITEM = 3,
     SETTINGS_RESCAN_ITEM = 15,
@@ -32,7 +32,6 @@ typedef struct SettingsContext {
     BluetoothScreen *bluetooth;
     EqualizerScreen *equalizer;
     ClockScreen *clock;
-    int sleep_option;
 } SettingsContext;
 
 typedef struct SettingChoice {
@@ -61,5 +60,7 @@ struct SettingsScreens {
     MenuItem items[SETTINGS_ITEM_COUNT];
 };
 
+ScreenAction settings_screens_cycle(void *context);
+const char *settings_screens_value(const void *context);
 Screen *settings_screens_init(SettingsScreens *screens, SettingsContext context,
                               const Theme *theme);

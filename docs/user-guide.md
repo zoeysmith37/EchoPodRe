@@ -130,13 +130,13 @@ The computer picks each album's cover the way the player does: the picture insid
 |---|---|---|
 | Volume up / down | Next / previous item; hold to scroll faster | Volume; hold Vol+ for the next track, Vol− for the previous one (in audiobooks and podcasts: 30 s forward, 15 s back) |
 | Play | Select; a song plays the list from that song. Hold on an album for Favorites, hold on a song for Play Next / Add to Up Next | Play / pause; hold to seek |
-| Menu | | Opens Up Next; hold to switch between the cover and the visualiser |
+| Menu | | Opens Up Next; hold for Options |
 | Back | Back; hold to go home | Back; hold to go home |
 | Power | Screen off or on; hold 1 s to turn off | Same |
 
 With the screen off, ▶‖ still pauses and resumes, a tap of vol± changes the volume and holding vol± skips tracks (or jumps 30 s / 15 s in audiobooks and podcasts).
 
-**Now Playing** shows the track number before the title and where you are in the queue ("4 / 12") in the title bar. Hold ≡ to swap the cover for a spectrum visualiser (24 bars with falling peaks); hold it again to go back. The player remembers which one you had.
+**Now Playing** shows the track number before the title and where you are in the queue ("4 / 12") in the title bar. Hold ≡ for Options: Shuffle, Repeat, Visualiser and Equaliser. Visualiser swaps the cover for a spectrum (24 bars with falling peaks), and the player remembers which one you had. The screen goes fully to sleep when it's off, so a bright cover doesn't leave a ghost.
 
 **Endless shuffle** (Settings → Shuffle → Endless) plays songs at random from your whole library whatever you started from, and never stops at the end of a list. Audiobooks and podcasts still play in order.
 

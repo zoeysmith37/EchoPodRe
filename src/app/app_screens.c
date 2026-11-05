@@ -144,9 +144,32 @@ static void build_settings(AppScreens *screens, AppScreensContext context)
         .bluetooth = &screens->bluetooth,
         .equalizer = &screens->equalizer,
         .clock = &screens->wall_clock,
-        .sleep_option = 0,
     };
     settings_screens_init(&screens->settings, settings, context.theme);
+}
+
+static void build_play_options(AppScreens *screens, const Theme *theme)
+{
+    MenuItem *items = screens->play_option_items;
+    items[0] = (MenuItem){.label = i18n_text(STR_SETTINGS_SHUFFLE),
+                          .select = settings_screens_cycle,
+                          .context = &screens->settings.entries[0],
+                          .value = settings_screens_value};
+    items[1] = (MenuItem){.label = i18n_text(STR_SETTINGS_REPEAT),
+                          .select = settings_screens_cycle,
+                          .context = &screens->settings.entries[1],
+                          .value = settings_screens_value};
+    items[2] = (MenuItem){.label = i18n_text(STR_PLAY_VISUALISER),
+                          .select = now_playing_screen_toggle_view,
+                          .context = &screens->now_playing,
+                          .value = now_playing_screen_view_value};
+    items[3] = (MenuItem){.label = i18n_text(STR_SETTINGS_EQUALIZER),
+                          .select = equalizer_screen_open,
+                          .context = &screens->equalizer,
+                          .value = equalizer_screen_summary,
+                          .opens = true};
+    screens->now_playing.config.options = app_screens_build_menu(
+        &screens->play_options, i18n_text(STR_PLAY_OPTIONS), items, PLAY_OPTION_COUNT, theme);
 }
 
 static bool shelf_present(const void *context)
@@ -233,6 +256,7 @@ Screen *app_screens_init(AppScreens *screens, AppScreensContext context)
     now_playing_screen_init(&screens->now_playing, now_playing);
     build_music(screens, context);
     build_settings(screens, context);
+    build_play_options(screens, theme);
     diagnostics_menu_build(screens, context.options, theme);
     build_home(screens, context);
     return &screens->home.screen;
