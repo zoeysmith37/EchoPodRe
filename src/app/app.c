@@ -267,8 +267,9 @@ static uint32_t playback_clock_mhz(HalAudioFormat format)
 
 static uint32_t wanted_clock_mhz(void)
 {
-    if (!hal_audio_status().idle) {
-        return playback_clock_mhz(player_status(&app.player).format);
+    HalAudioStatus audio = hal_audio_status();
+    if (!audio.idle) {
+        return playback_clock_mhz(audio.format);
     }
     return app.display_on ? SCREEN_ON_CLOCK_MHZ : IDLE_CLOCK_MHZ;
 }
@@ -305,6 +306,9 @@ static void set_display(bool on)
     app.display_on = on;
     app.light_after_frame = on;
     app.frame_stable = false;
+    if (on && app.first_lit_ms != 0) {
+        light_after_first_frame();
+    }
     if (!on) {
         hal_display_set_power(false);
     }

@@ -6,7 +6,7 @@
 #include "hal/display.h"
 
 enum {
-    BACKLIGHT_RAMP_MS = 350
+    BACKLIGHT_RAMP_MS = 150
 };
 
 typedef struct BacklightPwm {

@@ -650,7 +650,7 @@ static void going_back_slides_the_screen_out_to_the_right(void)
     CHECK(scrollbar_probe() != DEFAULT_THEME.colors.scrollbar_thumb);
 }
 
-static void waking_draws_a_frame_before_the_backlight_comes_on(void)
+static void waking_lights_the_kept_frame_at_once_then_draws(void)
 {
     start_app_with_library();
     play_first_album_track();
@@ -659,7 +659,9 @@ static void waking_draws_a_frame_before_the_backlight_comes_on(void)
     int presents = fake_hal_present_count();
     tap(KEY_POWER);
     CHECK(fake_hal_display_on());
-    CHECK(fake_hal_presents_at_power_on() > presents);
+    CHECK_EQUAL(presents, fake_hal_presents_at_power_on());
+    step();
+    CHECK(fake_hal_present_count() > presents);
 }
 
 static void the_clock_never_changes_with_the_screen_while_audio_is_up(void)
@@ -1978,7 +1980,7 @@ int main(void)
         TEST_CASE(english_is_requested_before_the_saved_language_is_known),
         TEST_CASE(a_new_screen_slides_in_from_the_right),
         TEST_CASE(going_back_slides_the_screen_out_to_the_right),
-        TEST_CASE(waking_draws_a_frame_before_the_backlight_comes_on),
+        TEST_CASE(waking_lights_the_kept_frame_at_once_then_draws),
         TEST_CASE(the_clock_never_changes_with_the_screen_while_audio_is_up),
         TEST_CASE(with_the_screen_off_the_cpu_drops_to_96_mhz_once_audio_is_down),
         TEST_CASE(light_tracks_play_at_96_mhz_even_with_the_screen_on),
