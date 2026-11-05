@@ -48,6 +48,7 @@ typedef enum Core1Program {
 } Core1Program;
 
 bool board_core1_start_stream(Core1Program program);
+void board_core1_set_fast(bool fast);
 void board_core1_set_equalizer(const EqualizerCurve *curve);
 void board_core1_stop(void);
 bool board_core1_streaming(void);

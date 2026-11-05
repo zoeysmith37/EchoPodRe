@@ -43,7 +43,8 @@ enum {
     TONE_AMPLITUDE = 9000,
     MILLISECONDS_PER_SECOND = 1000,
     JACK_POLL_MS = 10,
-    SNIFF_BYTES = 12
+    SNIFF_BYTES = 21,
+    FAST_STREAM_RATE = 48000
 };
 
 typedef enum SourceKind {
@@ -185,6 +186,8 @@ static SourceKind kind_of(const char *path)
         return probed ? SOURCE_OPUS : SOURCE_UNKNOWN;
     }
     close_file(NULL);
+    uint32_t rate = (uint32_t)magic[18] << 12 | (uint32_t)magic[19] << 4 | magic[20] >> 4;
+    board_core1_set_fast(read && tag_is(magic, "fLaC") && rate > FAST_STREAM_RATE);
     if (!read || tag_is(magic, "fLaC")) {
         return SOURCE_FLAC;
     }

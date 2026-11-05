@@ -117,8 +117,7 @@ static const char *preset_label(const void *context, int index)
 
 static bool read_autoeq(int8_t gains[EQUALIZER_CUSTOM_BANDS])
 {
-    static const char *const NAMES[] = {"/AutoEQ.txt", "/GraphicEQ.txt", "/ParametricEQ.txt",
-                                        "/FixedBandEQ.txt"};
+    static const char *const NAMES[] = {"/AutoEQ.txt", "/GraphicEQ.txt"};
     for (size_t name = 0; name < sizeof NAMES / sizeof NAMES[0]; name++) {
         HalFile file;
         if (!hal_file_open(&file, NAMES[name])) {

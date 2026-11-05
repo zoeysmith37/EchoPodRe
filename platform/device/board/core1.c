@@ -153,10 +153,17 @@ static bool equalizing(Core1Program program)
     return program == CORE1_PROGRAM_FLAC && equalizer_moved();
 }
 
+static bool fast_stream;
+
+void board_core1_set_fast(bool fast)
+{
+    fast_stream = fast;
+}
+
 static uint32_t stream_divider(Core1Program program, uint32_t pll_mhz)
 {
-    bool heavy =
-        program == CORE1_PROGRAM_AAC || program == CORE1_PROGRAM_OPUS || equalizing(program);
+    bool heavy = program == CORE1_PROGRAM_AAC || program == CORE1_PROGRAM_OPUS ||
+                 equalizing(program) || fast_stream;
     return heavy && pll_mhz <= FULL_SPEED_MHZ ? 1 : core1_divider_for(pll_mhz);
 }
 
