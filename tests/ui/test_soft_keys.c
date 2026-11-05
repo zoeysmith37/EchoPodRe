@@ -34,7 +34,7 @@ static void without_a_footer_nothing_is_drawn(void)
 {
     Canvas canvas = ui_test_canvas();
     canvas_fill_rect(&canvas, (Rect){0, 0, TEST_SCREEN_WIDTH, TEST_SCREEN_HEIGHT}, 0x1234);
-    soft_keys_draw(&canvas, &TEST_THEME, &SOFT_KEYS_LIST);
+    soft_keys_draw(&canvas, &TEST_THEME, &SOFT_KEYS_LIST, 0);
     CHECK(ui_test_area_has_only(&canvas, (Rect){0, 0, TEST_SCREEN_WIDTH, TEST_SCREEN_HEIGHT},
                                 0x1234));
 }
@@ -53,7 +53,7 @@ static void a_rule_separates_the_keys_from_the_content(void)
 {
     Theme theme = footed_theme();
     Canvas canvas = ui_test_canvas();
-    soft_keys_draw(&canvas, &theme, &NO_KEYS);
+    soft_keys_draw(&canvas, &theme, &NO_KEYS, 0);
     Rect footer = theme_footer_area(&theme);
     CHECK(ui_test_area_has_only(&canvas, (Rect){0, footer.y, TEST_SCREEN_WIDTH, 1},
                                 theme.colors.divider));
@@ -63,7 +63,7 @@ static void an_empty_key_leaves_its_cell_blank(void)
 {
     Theme theme = footed_theme();
     Canvas canvas = ui_test_canvas();
-    soft_keys_draw(&canvas, &theme, &NO_KEYS);
+    soft_keys_draw(&canvas, &theme, &NO_KEYS, 0);
     CHECK(!ui_test_area_has_color(&canvas, cell(&theme, 0), theme.colors.soft_key_text));
 }
 
@@ -73,10 +73,43 @@ static void a_label_is_drawn_in_its_own_cell(void)
     SoftKeys keys = NO_KEYS;
     keys.keys[SOFT_KEY_PLAY].label = STR_KEY_BACK;
     Canvas canvas = ui_test_canvas();
-    soft_keys_draw(&canvas, &theme, &keys);
+    soft_keys_draw(&canvas, &theme, &keys, 0);
     CHECK(ui_test_area_has_color(&canvas, cell(&theme, SOFT_KEY_PLAY), theme.colors.soft_key_text));
     CHECK(!ui_test_area_has_color(&canvas, cell(&theme, SOFT_KEY_VOLUME_DOWN),
                                   theme.colors.soft_key_text));
+}
+
+static void a_held_key_lights_its_cell(void)
+{
+    Theme theme = footed_theme();
+    SoftKeys keys = NO_KEYS;
+    keys.keys[SOFT_KEY_PLAY].label = STR_KEY_BACK;
+    keys.keys[SOFT_KEY_BACK].label = STR_KEY_BACK;
+    Canvas canvas = ui_test_canvas();
+    soft_keys_draw(&canvas, &theme, &keys, 1u << SOFT_KEY_PLAY);
+    CHECK(ui_test_area_has_color(&canvas, cell(&theme, SOFT_KEY_PLAY),
+                                 theme.colors.selection_background));
+    CHECK(!ui_test_area_has_color(&canvas, cell(&theme, SOFT_KEY_BACK),
+                                  theme.colors.selection_background));
+}
+
+static void an_empty_key_stays_dark_when_held(void)
+{
+    Theme theme = footed_theme();
+    Canvas canvas = ui_test_canvas();
+    soft_keys_draw(&canvas, &theme, &NO_KEYS, 1u << SOFT_KEY_PLAY);
+    CHECK(!ui_test_area_has_color(&canvas, cell(&theme, SOFT_KEY_PLAY),
+                                  theme.colors.selection_background));
+}
+
+static void each_key_has_its_own_cell(void)
+{
+    CHECK_EQUAL(SOFT_KEY_VOLUME_DOWN, soft_key_index(KEY_VOLUME_DOWN));
+    CHECK_EQUAL(SOFT_KEY_VOLUME_UP, soft_key_index(KEY_VOLUME_UP));
+    CHECK_EQUAL(SOFT_KEY_PLAY, soft_key_index(KEY_PLAY));
+    CHECK_EQUAL(SOFT_KEY_MENU, soft_key_index(KEY_MENU));
+    CHECK_EQUAL(SOFT_KEY_BACK, soft_key_index(KEY_BACK));
+    CHECK_EQUAL(-1, soft_key_index(KEY_POWER));
 }
 
 static void choosing_from_a_list_says_select(void)
@@ -101,6 +134,9 @@ int main(void)
         TEST_CASE(a_rule_separates_the_keys_from_the_content),
         TEST_CASE(an_empty_key_leaves_its_cell_blank),
         TEST_CASE(a_label_is_drawn_in_its_own_cell),
+        TEST_CASE(a_held_key_lights_its_cell),
+        TEST_CASE(an_empty_key_stays_dark_when_held),
+        TEST_CASE(each_key_has_its_own_cell),
         TEST_CASE(choosing_from_a_list_says_select),
         TEST_CASE(a_message_only_offers_back_and_now_playing),
     };

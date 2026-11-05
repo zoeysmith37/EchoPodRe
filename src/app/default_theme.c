@@ -29,9 +29,9 @@ const Theme DEFAULT_THEME = {
         },
     .fonts =
         {
-            .title = &FONT_INTER_SEMIBOLD_16,
-            .body = &FONT_INTER_REGULAR_14,
-            .small = &FONT_INTER_REGULAR_12,
+            .title = &FONT_GALMURI_11,
+            .body = &FONT_GALMURI_11,
+            .small = &FONT_GALMURI_9,
         },
     .metrics =
         {

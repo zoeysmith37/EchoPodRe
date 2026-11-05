@@ -142,6 +142,11 @@ HalReserveResult hal_file_reserve(const char *path, uint32_t size)
     return reserve_result(result);
 }
 
+bool storage_card_missing(void)
+{
+    return mount_state == MOUNT_FAILED;
+}
+
 void storage_reset(void)
 {
     mount_state = MOUNT_NOT_TRIED;

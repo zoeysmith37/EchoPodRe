@@ -4,9 +4,8 @@
 #include "fonts/fonts.h"
 
 static const Font *const ALL_FONTS[] = {
-    &FONT_INTER_REGULAR_12,
-    &FONT_INTER_REGULAR_14,
-    &FONT_INTER_SEMIBOLD_16,
+    &FONT_GALMURI_9,
+    &FONT_GALMURI_11,
 };
 
 enum {

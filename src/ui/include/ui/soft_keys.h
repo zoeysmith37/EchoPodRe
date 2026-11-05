@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/key_tracker.h"
 #include "core/strings.h"
 #include "gfx/canvas.h"
 #include "ui/theme.h"
@@ -26,4 +27,5 @@ extern const SoftKeys SOFT_KEYS_LIST;
 extern const SoftKeys SOFT_KEYS_CHOICE;
 extern const SoftKeys SOFT_KEYS_MESSAGE;
 
-void soft_keys_draw(Canvas *canvas, const Theme *theme, const SoftKeys *keys);
+void soft_keys_draw(Canvas *canvas, const Theme *theme, const SoftKeys *keys, unsigned pressed);
+int soft_key_index(Key key);

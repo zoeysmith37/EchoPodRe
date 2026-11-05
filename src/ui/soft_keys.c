@@ -6,8 +6,8 @@
 
 enum {
     RULE = 1,
-    LABEL_BASELINE = 11,
-    HINT_BASELINE = 22,
+    LABEL_BASELINE = 10,
+    HINT_BASELINE = 21,
     SEPARATOR_INSET = 5
 };
 
@@ -35,6 +35,25 @@ const SoftKeys SOFT_KEYS_MESSAGE = {{
     [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
 }};
 
+int soft_key_index(Key key)
+{
+    switch (key) {
+    case KEY_VOLUME_DOWN:
+        return SOFT_KEY_VOLUME_DOWN;
+    case KEY_VOLUME_UP:
+        return SOFT_KEY_VOLUME_UP;
+    case KEY_PLAY:
+        return SOFT_KEY_PLAY;
+    case KEY_MENU:
+        return SOFT_KEY_MENU;
+    case KEY_BACK:
+        return SOFT_KEY_BACK;
+    case KEY_POWER:
+        return -1;
+    }
+    return -1;
+}
+
 static void draw_centered(Canvas *canvas, TextStyle style, Rect cell, int baseline, StringId id)
 {
     const char *text = i18n_text(id);
@@ -43,12 +62,16 @@ static void draw_centered(Canvas *canvas, TextStyle style, Rect cell, int baseli
     text_draw(canvas, style, (Point){left, cell.y + baseline}, text);
 }
 
-static void draw_key(Canvas *canvas, const Theme *theme, Rect cell, SoftKey key)
+static void draw_key(Canvas *canvas, const Theme *theme, Rect cell, SoftKey key, bool pressed)
 {
-    TextStyle style = {.font = theme->fonts.small, .color = theme->colors.soft_key_text};
+    Color ink = pressed ? theme->colors.selection_text : theme->colors.soft_key_text;
+    TextStyle style = {.font = theme->fonts.small, .color = ink};
     Canvas clipped = canvas_clipped(canvas, cell);
     if (key.label == STRING_COUNT || rect_is_empty(clipped.clip)) {
         return;
+    }
+    if (pressed) {
+        canvas_fill_rect(&clipped, cell, theme->colors.selection_background);
     }
     if (key.hint == STRING_COUNT) {
         const char *text = i18n_text(key.label);
@@ -57,11 +80,11 @@ static void draw_key(Canvas *canvas, const Theme *theme, Rect cell, SoftKey key)
         return;
     }
     draw_centered(&clipped, style, cell, LABEL_BASELINE, key.label);
-    style.color = theme->colors.soft_key_hint;
+    style.color = pressed ? theme->colors.selection_text : theme->colors.soft_key_hint;
     draw_centered(&clipped, style, cell, HINT_BASELINE, key.hint);
 }
 
-void soft_keys_draw(Canvas *canvas, const Theme *theme, const SoftKeys *keys)
+void soft_keys_draw(Canvas *canvas, const Theme *theme, const SoftKeys *keys, unsigned pressed)
 {
     Rect area = theme_footer_area(theme);
     if (area.height <= 0) {
@@ -79,6 +102,8 @@ void soft_keys_draw(Canvas *canvas, const Theme *theme, const SoftKeys *keys)
                 (Rect){left, body.y + SEPARATOR_INSET, RULE, body.height - 2 * SEPARATOR_INSET},
                 theme->colors.divider);
         }
-        draw_key(canvas, theme, (Rect){left, body.y, right - left, body.height}, keys->keys[index]);
+        int gap = index > 0 ? RULE : 0;
+        Rect cell = {left + gap, body.y, right - left - gap, body.height};
+        draw_key(canvas, theme, cell, keys->keys[index], (pressed >> index & 1u) != 0);
     }
 }

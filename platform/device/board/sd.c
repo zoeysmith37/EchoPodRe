@@ -190,3 +190,8 @@ uint32_t sd_sector_count(void)
 {
     return ready ? card.sector_count : 0;
 }
+
+bool sd_card_inserted(void)
+{
+    return host_card_present(NULL);
+}

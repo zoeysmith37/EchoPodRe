@@ -83,11 +83,26 @@ def pack_face_numbers(assets_directory):
     return {face["name"]: number for number, face in enumerate(faces, start=1)}
 
 
+def fallback_glyphs(spec, directory, missing):
+    """Renders the codepoints the main file lacks from the spec's fallback file, if it has one."""
+    fallback = spec.get("fallback")
+    if fallback is None or not missing:
+        return []
+    path = directory / fallback["file"]
+    font = load_font(path, fallback["size"])
+    cmap = TTFont(str(path), fontNumber=0)["cmap"].getBestCmap()
+    return [render_glyph(font, codepoint) for codepoint in sorted(missing) if codepoint in cmap]
+
+
 def build_font(spec, ranges, assets_directory):
     path = assets_directory / spec["file"]
     font = load_font(path, spec["size"])
     ascent, descent = font.getmetrics()
-    glyphs = [render_glyph(font, codepoint) for codepoint in covered_codepoints(path, ranges)]
+    own = covered_codepoints(path, ranges)
+    wanted = {codepoint for first, last in ranges for codepoint in range(first, last + 1)}
+    glyphs = [render_glyph(font, codepoint) for codepoint in own]
+    glyphs += fallback_glyphs(spec, assets_directory, wanted - set(own))
+    glyphs.sort(key=lambda glyph: glyph.codepoint)
     numbers = pack_face_numbers(assets_directory)
     faces = tuple(numbers[name] if name else 0 for name in spec.get("pack_faces", [None, None]))
     return FontData(spec["name"], ascent, descent, glyphs, faces)

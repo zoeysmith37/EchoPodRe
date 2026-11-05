@@ -7,6 +7,7 @@
 #include "hal/clock.h"
 #include "hal/power.h"
 #include "hal/system.h"
+#include "sd.h"
 #include "storage_reset.h"
 #include "update.h"
 #include "usb.h"
@@ -17,7 +18,9 @@
 enum {
     START_CLOCK_MHZ = 96,
     HOST_WAIT_MS = 3000,
-    EMPTY_NOTICE_MS = 2000
+    EMPTY_NOTICE_MS = 2000,
+    CARD_POLL_MS = 500,
+    CARD_SETTLE_POLLS = 2
 };
 
 typedef enum UsbState {
@@ -27,6 +30,10 @@ typedef enum UsbState {
 } UsbState;
 
 static UsbState usb_state;
+static uint32_t card_checked_ms;
+static bool card_polled;
+static bool card_was_present;
+static int card_present_polls;
 static uint32_t listen_started_ms;
 static HalUsbMode usb_mode;
 static bool dac_session;
@@ -155,6 +162,49 @@ static void switch_off_when_empty(uint32_t boot_millivolts)
     hal_power_off();
 }
 
+static bool card_just_arrived(void)
+{
+    if (!storage_card_missing()) {
+        card_polled = false;
+        return false;
+    }
+    bool present = sd_card_inserted();
+    if (!card_polled) {
+        card_polled = true;
+        card_was_present = present;
+        return false;
+    }
+    if (!present) {
+        card_was_present = false;
+        card_present_polls = 0;
+        return false;
+    }
+    if (card_was_present || ++card_present_polls < CARD_SETTLE_POLLS) {
+        return false;
+    }
+    card_was_present = true;
+    card_present_polls = 0;
+    return true;
+}
+
+static void check_card(void)
+{
+    uint32_t now_ms = hal_clock_milliseconds();
+    if (now_ms - card_checked_ms < CARD_POLL_MS) {
+        return;
+    }
+    card_checked_ms = now_ms;
+    if (!card_just_arrived()) {
+        return;
+    }
+    board_stall_pause(true);
+    storage_reset();
+    app_start();
+    app_request_rescan_if_music_changed();
+    app_wake();
+    board_stall_pause(false);
+}
+
 static void sleep_while_idle(void)
 {
     if (!board_display_lit() || app_idle()) {
@@ -184,6 +234,7 @@ void board_main(void)
         app_step();
         board_display_service();
         check_usb();
+        check_card();
         sleep_while_idle();
     }
 }

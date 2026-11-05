@@ -13,15 +13,17 @@
       "character_sets": ["hangul", "hanzi", "kanji", "kana", "cjk_punctuation", "fullwidth"]
     },
     {
-      "name": "inter_regular_12_latin1",
-      "file": "inter/Inter-Regular.ttf",
-      "size": 12,
+      "name": "galmuri_9_latin1",
+      "file": "galmuri/Galmuri9.ttf",
+      "size": 10,
+      "fallback": {"file": "inter/Inter-Regular.ttf", "size": 10},
       "ranges": [[160, 383], [416, 417], [431, 432], [536, 539], [880, 1023], [1024, 1279], [7840, 7929]]
     },
     {
-      "name": "inter_regular_14_latin1",
-      "file": "inter/Inter-Regular.ttf",
-      "size": 14,
+      "name": "galmuri_11_latin1",
+      "file": "galmuri/Galmuri11.ttf",
+      "size": 12,
+      "fallback": {"file": "inter/Inter-Regular.ttf", "size": 12},
       "ranges": [[160, 383], [416, 417], [431, 432], [536, 539], [880, 1023], [1024, 1279], [7840, 7929]]
     },
     {

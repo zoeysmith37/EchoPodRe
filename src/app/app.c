@@ -83,6 +83,7 @@ typedef struct AppState {
     bool rocker_swapped[KEY_COUNT];
     Theme theme;
     Orientation shown_orientation;
+    unsigned held_soft_keys;
     uint32_t first_lit_ms;
     uint8_t shown_accent;
     FrameStats frame_stats;
@@ -207,6 +208,13 @@ static void read_input(void)
     HalKeyTransition transition;
     while (hal_input_next_transition(&transition)) {
         Key key = oriented_key(transition);
+        int cell = soft_key_index(key);
+        if (cell >= 0) {
+            unsigned bit = 1u << cell;
+            app.held_soft_keys =
+                transition.pressed ? app.held_soft_keys | bit : app.held_soft_keys & ~bit;
+            app.frame_stable = false;
+        }
         if (transition.pressed) {
             key_tracker_key_down(&app.keys, key, transition.time_ms);
         } else {
@@ -566,7 +574,7 @@ static void draw_soft_keys(Canvas *canvas, Screen *screen)
         !player_status(&app.player).has_track) {
         keys.keys[SOFT_KEY_MENU].label = STRING_COUNT;
     }
-    soft_keys_draw(canvas, current_theme(), &keys);
+    soft_keys_draw(canvas, current_theme(), &keys, app.held_soft_keys);
 }
 
 static void draw_frame(void *context, Canvas *canvas)

@@ -47,22 +47,18 @@
   ],
   "fonts": [
     {
-      "name": "inter_regular_12",
-      "file": "inter/Inter-Regular.ttf",
+      "name": "galmuri_9",
+      "file": "galmuri/Galmuri9.ttf",
+      "size": 10,
+      "pack_faces": ["galmuri_9_latin1", "cjk_12"],
+      "fallback": {"file": "inter/Inter-Regular.ttf", "size": 10}
+    },
+    {
+      "name": "galmuri_11",
+      "file": "galmuri/Galmuri11.ttf",
       "size": 12,
-      "pack_faces": ["inter_regular_12_latin1", "cjk_12"]
-    },
-    {
-      "name": "inter_regular_14",
-      "file": "inter/Inter-Regular.ttf",
-      "size": 14,
-      "pack_faces": ["inter_regular_14_latin1", "cjk_12"]
-    },
-    {
-      "name": "inter_semibold_16",
-      "file": "inter/Inter-SemiBold.ttf",
-      "size": 16,
-      "pack_faces": ["inter_semibold_16_latin1", "cjk_16"]
+      "pack_faces": ["galmuri_11_latin1", "cjk_12"],
+      "fallback": {"file": "inter/Inter-Regular.ttf", "size": 12}
     }
   ]
 }

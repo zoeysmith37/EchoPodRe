@@ -6,9 +6,8 @@
 #include "sim_glyphs.h"
 
 static const Font *const ALL_FONTS[] = {
-    &FONT_INTER_REGULAR_12,
-    &FONT_INTER_REGULAR_14,
-    &FONT_INTER_SEMIBOLD_16,
+    &FONT_GALMURI_9,
+    &FONT_GALMURI_11,
 };
 
 enum {
@@ -33,13 +32,11 @@ static void every_accented_letter_comes_from_a_pack(void)
 
 static void each_font_has_its_own_accents(void)
 {
-    const Glyph *regular = font_find_glyph(&FONT_INTER_REGULAR_14, 0xE9);
+    const Glyph *regular = font_find_glyph(&FONT_GALMURI_11, 0xE9);
     int regular_advance = regular != NULL ? regular->advance : -1;
     int regular_width = regular != NULL ? regular->width : -1;
-    const Glyph *small = font_find_glyph(&FONT_INTER_REGULAR_12, 0xE9);
+    const Glyph *small = font_find_glyph(&FONT_GALMURI_9, 0xE9);
     CHECK(small != NULL && small->width < regular_width);
-    const Glyph *bold = font_find_glyph(&FONT_INTER_SEMIBOLD_16, 0xE9);
-    CHECK(bold != NULL && bold->codepoint == 0xE9);
     CHECK(regular_advance > 0);
 }
 

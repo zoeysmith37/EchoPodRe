@@ -110,3 +110,25 @@ class OutputComparisonTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FallbackTest(unittest.TestCase):
+    TICK = 0x2713
+    SPEC = {"name": "galmuri_11", "file": "galmuri/Galmuri11.ttf", "size": 12}
+
+    def codepoints(self, spec):
+        font = font_build.build_font(spec, [[65, 65], [self.TICK, self.TICK]], ASSETS_DIRECTORY)
+        return [glyph.codepoint for glyph in font.glyphs]
+
+    def test_without_a_fallback_a_missing_character_is_left_out(self):
+        self.assertEqual([65], self.codepoints(self.SPEC))
+
+    def test_a_fallback_fills_in_what_the_font_lacks_in_codepoint_order(self):
+        spec = dict(self.SPEC, fallback={"file": "inter/Inter-Regular.ttf", "size": 12})
+        self.assertEqual([65, self.TICK], self.codepoints(spec))
+
+    def test_the_main_font_wins_where_both_have_a_character(self):
+        spec = dict(self.SPEC, fallback={"file": "inter/Inter-Regular.ttf", "size": 12})
+        main = font_build.build_font(self.SPEC, [[65, 65]], ASSETS_DIRECTORY).glyphs[0]
+        mixed = font_build.build_font(spec, [[65, 65]], ASSETS_DIRECTORY).glyphs[0]
+        self.assertEqual(main, mixed)
