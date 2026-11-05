@@ -27,6 +27,7 @@ enum {
     CODEC_PADDING = 4,
     TRACK_NUMBER_GAP = 6,
     DEFAULT_SPECTRUM_RATE = 44100,
+    SPECTRUM_PERIOD_MS = 40,
     BAR_FALL = 3,
     PEAK_FALL = 1,
     BARS_TOP = 66,
@@ -443,7 +444,10 @@ static void update(void *context, uint32_t now_ms)
 {
     NowPlayingScreen *now_playing = context;
     refresh(now_playing, now_ms);
-    if (now_playing_shows_visualiser(now_playing)) {
+    bool due = now_ms - now_playing->spectrum_ms >= SPECTRUM_PERIOD_MS;
+    if (now_playing_shows_visualiser(now_playing) && now_playing->bars_shown && due) {
+        now_playing->bars_shown = false;
+        now_playing->spectrum_ms = now_ms;
         follow_spectrum(now_playing);
     }
     if (now_playing->config.covers != NULL && now_playing->status.has_track) {
@@ -834,6 +838,7 @@ static void draw(void *context, Canvas *canvas)
     }
     bool visualiser = now_playing_shows_visualiser(now_playing);
     if (visualiser) {
+        now_playing->bars_shown = true;
         draw_bars(now_playing, canvas);
     } else {
         draw_cover(now_playing, canvas);

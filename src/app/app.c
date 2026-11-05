@@ -52,7 +52,13 @@ enum {
     NUMBER_CAPACITY = 12,
     PROGRESS_TEXT_CAPACITY = 64,
     MESSAGE_TEXT_CAPACITY = 64,
-    WALL_CLOCK_PERIOD_MS = 1000
+    WALL_CLOCK_PERIOD_MS = 60000,
+    WALL_CLOCK_KEY_MS = 1000,
+    MS_PER_SECOND = 1000,
+    SECONDS_PER_MINUTE = 60,
+    SECONDS_PER_HOUR = 3600,
+    MINUTES_PER_HOUR = 60,
+    MINUTES_PER_DAY = 1440
 };
 
 static const KeyConfig KEY_CONFIG = {
@@ -654,12 +660,22 @@ static StatusBluetooth bluetooth_of(const BluetoothLink *link)
 
 static void follow_wall_clock(void)
 {
-    if (app.wall_read && app.now_ms - app.wall_read_ms < WALL_CLOCK_PERIOD_MS) {
+    uint32_t since = app.now_ms - app.wall_read_ms;
+    bool due = since >= WALL_CLOCK_PERIOD_MS || (app.key_activity && since >= WALL_CLOCK_KEY_MS);
+    if (app.wall_read && !due) {
         return;
     }
     app.wall_read = true;
     app.wall_read_ms = app.now_ms;
     app.wall_known = hal_wall_clock_read(&app.wall);
+}
+
+static uint32_t wall_minute_of_day(void)
+{
+    uint32_t seconds = (uint32_t)app.wall.hour * SECONDS_PER_HOUR +
+                       (uint32_t)app.wall.minute * SECONDS_PER_MINUTE + app.wall.second +
+                       (app.now_ms - app.wall_read_ms) / MS_PER_SECOND;
+    return seconds / SECONDS_PER_MINUTE % MINUTES_PER_DAY;
 }
 
 static StatusBarState current_status_bar(void)
@@ -675,8 +691,8 @@ static StatusBarState current_status_bar(void)
         .volume_known = true,
         .volume_half_db = hal_audio_volume_half_db(),
         .clock_known = app.wall_known,
-        .clock_hour = app.wall.hour,
-        .clock_minute = app.wall.minute,
+        .clock_hour = (uint8_t)(wall_minute_of_day() / MINUTES_PER_HOUR),
+        .clock_minute = (uint8_t)(wall_minute_of_day() % MINUTES_PER_HOUR),
     };
 }
 

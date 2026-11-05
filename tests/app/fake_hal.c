@@ -128,6 +128,7 @@ typedef struct FakeHal {
     uint8_t dac_volume;
     WallTime wall_time;
     bool wall_present;
+    int wall_reads;
 } FakeHal;
 
 static FakeHal fake;
@@ -1170,6 +1171,7 @@ const void *hal_system_load_rescan_code(void)
 
 bool hal_wall_clock_read(WallTime *time)
 {
+    fake.wall_reads++;
     if (!fake.wall_present || !wall_time_valid(fake.wall_time)) {
         return false;
     }
@@ -1190,6 +1192,11 @@ void fake_hal_set_wall_clock(bool present, WallTime time)
 {
     fake.wall_present = present;
     fake.wall_time = time;
+}
+
+int fake_hal_wall_clock_reads(void)
+{
+    return fake.wall_reads;
 }
 
 WallTime fake_hal_wall_clock(void)

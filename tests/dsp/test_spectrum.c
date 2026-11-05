@@ -57,6 +57,16 @@ static void a_low_tone_lights_the_low_bands(void)
     CHECK(loudest_band() <= 4);
 }
 
+static void a_full_scale_low_tone_at_a_high_rate_stays_in_range(void)
+{
+    for (int index = 0; index < SPECTRUM_WINDOW; index++) {
+        samples[index] = INT16_MAX;
+    }
+    spectrum_analyse(samples, 192000, levels);
+    CHECK(levels[0] > SPECTRUM_TOP / 2);
+    CHECK(levels[0] >= levels[SPECTRUM_BANDS - 1]);
+}
+
 static void a_quieter_tone_draws_a_shorter_bar(void)
 {
     tone(3000.0, 30000.0);
@@ -81,6 +91,7 @@ int main(void)
         TEST_CASE(silence_leaves_every_band_empty),
         TEST_CASE(a_kilohertz_tone_lights_the_bands_around_a_kilohertz),
         TEST_CASE(a_low_tone_lights_the_low_bands),
+        TEST_CASE(a_full_scale_low_tone_at_a_high_rate_stays_in_range),
         TEST_CASE(a_quieter_tone_draws_a_shorter_bar),
         TEST_CASE(bands_above_half_the_rate_stay_empty),
     };

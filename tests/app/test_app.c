@@ -22,6 +22,7 @@
 
 enum {
     START_MS = 1000,
+    VISUALISER_PERIOD_MS = 50,
     KEY_HOLD_MS = 30,
     FULL_FRAME_PIXELS = HAL_DISPLAY_WIDTH * HAL_DISPLAY_HEIGHT,
     HOME_DIAGNOSTICS_INDEX = 2,
@@ -1691,7 +1692,9 @@ static void holding_menu_on_now_playing_switches_to_the_visualiser(void)
     hold(KEY_MENU);
     CHECK(title_is("Now Playing"));
     int peeks = fake_hal_audio_peek_count();
+    wait_ms(VISUALISER_PERIOD_MS);
     step();
+    wait_ms(VISUALISER_PERIOD_MS);
     step();
     CHECK(fake_hal_audio_peek_count() > peeks);
     CHECK(0xF800 != cover_probe());
@@ -1701,6 +1704,45 @@ static void holding_menu_on_now_playing_switches_to_the_visualiser(void)
     hold(KEY_MENU);
     step();
     CHECK_EQUAL(0xF800, cover_probe());
+}
+
+static void the_title_bar_clock_reads_the_chip_once_a_minute(void)
+{
+    start_app_with_library();
+    fake_hal_set_wall_clock(true, (WallTime){.year = 2026, .month = 11, .day = 5, .hour = 9});
+    wait_ms(1000);
+    tap(KEY_VOLUME_UP);
+    step();
+    int reads = fake_hal_wall_clock_reads();
+    for (int second = 0; second < 20; second++) {
+        wait_ms(1000);
+        step();
+    }
+    CHECK_EQUAL(reads, fake_hal_wall_clock_reads());
+    tap(KEY_VOLUME_UP);
+    step();
+    CHECK(fake_hal_wall_clock_reads() > reads);
+}
+
+static void the_visualiser_rests_while_the_screen_is_off(void)
+{
+    start_app_with_library();
+    play_first_album_track();
+    wait_ms(SLIDE_DURATION_MS);
+    step();
+    fake_hal_audio_set_peek(true, 12000);
+    hold(KEY_MENU);
+    wait_ms(VISUALISER_PERIOD_MS);
+    step();
+    tap(KEY_POWER);
+    wait_ms(VISUALISER_PERIOD_MS);
+    step();
+    int peeks = fake_hal_audio_peek_count();
+    for (int frame = 0; frame < 10; frame++) {
+        wait_ms(VISUALISER_PERIOD_MS);
+        step();
+    }
+    CHECK_EQUAL(peeks, fake_hal_audio_peek_count());
 }
 
 static void now_playing_without_a_cover_keeps_the_text_layout(void)
@@ -1991,6 +2033,8 @@ int main(void)
         TEST_CASE(menu_does_nothing_while_nothing_plays),
         TEST_CASE(now_playing_shows_the_album_cover),
         TEST_CASE(holding_menu_on_now_playing_switches_to_the_visualiser),
+        TEST_CASE(the_title_bar_clock_reads_the_chip_once_a_minute),
+        TEST_CASE(the_visualiser_rests_while_the_screen_is_off),
         TEST_CASE(now_playing_without_a_cover_keeps_the_text_layout),
         TEST_CASE(now_playing_keys_control_the_player),
         TEST_CASE(lists_still_move_as_soon_as_a_volume_key_goes_down),

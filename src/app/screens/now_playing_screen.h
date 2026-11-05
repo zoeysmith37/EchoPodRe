@@ -83,6 +83,8 @@ typedef struct NowPlayingScreen {
     char place[NOW_PLAYING_PLACE_CAPACITY];
     uint8_t bars[SPECTRUM_BANDS];
     uint8_t peaks[SPECTRUM_BANDS];
+    uint32_t spectrum_ms;
+    bool bars_shown;
 } NowPlayingScreen;
 
 NowPlayingCommand now_playing_command_for(KeyEvent event, bool scrubbing);

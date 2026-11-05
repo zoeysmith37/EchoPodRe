@@ -10,7 +10,8 @@ enum {
     FRACTION_ONE = 1 << FRACTION_BITS,
     COEFFICIENT_BITS = 14,
     WINDOW_PEAK = SPECTRUM_WINDOW / 2,
-    QUIET_QUARTER_BITS = 4 * 22,
+    INPUT_SHIFT = 2,
+    QUIET_QUARTER_BITS = 4 * 22 - 4 * 2 * INPUT_SHIFT,
     LEVEL_NUMERATOR = 3,
     LEVEL_DENOMINATOR = 4
 };
@@ -61,18 +62,23 @@ static int quarter_log2(uint64_t power)
     return bits * 4 + fraction;
 }
 
+static int32_t scaled(int32_t coefficient, int32_t value)
+{
+    return (int32_t)(((int64_t)coefficient * value) >> COEFFICIENT_BITS);
+}
+
 static uint8_t band_level(const int16_t *samples, int32_t coefficient)
 {
-    int64_t previous = 0;
-    int64_t earlier = 0;
+    int32_t previous = 0;
+    int32_t earlier = 0;
     for (int index = 0; index < SPECTRUM_WINDOW; index++) {
-        int64_t current =
-            windowed(samples, index) + ((coefficient * previous) >> COEFFICIENT_BITS) - earlier;
+        int32_t current =
+            (windowed(samples, index) >> INPUT_SHIFT) + scaled(coefficient, previous) - earlier;
         earlier = previous;
         previous = current;
     }
-    int64_t power = previous * previous + earlier * earlier -
-                    ((coefficient * previous) >> COEFFICIENT_BITS) * earlier;
+    int64_t power = (int64_t)previous * previous + (int64_t)earlier * earlier -
+                    (int64_t)scaled(coefficient, previous) * earlier;
     int level = (quarter_log2(power > 0 ? (uint64_t)power : 0) - QUIET_QUARTER_BITS) *
                 LEVEL_NUMERATOR / LEVEL_DENOMINATOR;
     return (uint8_t)(level < 0 ? 0 : level >= SPECTRUM_TOP ? SPECTRUM_TOP - 1 : level);
