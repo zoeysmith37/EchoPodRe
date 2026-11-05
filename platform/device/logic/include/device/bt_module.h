@@ -48,6 +48,7 @@ typedef struct BtModule {
     uint32_t stream_changed_ms;
     uint32_t last_event_ms;
     uint8_t status_misses;
+    bool targeted;
 } BtModule;
 
 void bt_module_power_on(BtModule *module, uint32_t now_ms);

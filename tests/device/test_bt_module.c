@@ -585,9 +585,12 @@ static void chok_connects_the_picked_device(void)
 
 static void connected_for(uint32_t now_ms)
 {
+    BtModuleFrame frame;
     power_on_ready();
     receive_connected(PHONES, "WH-1000XM4", now_ms);
     settle(now_ms);
+    module.resend_stream = false;
+    poll(now_ms + BT_MODULE_SILENCE_MS, &frame);
 }
 
 static void a_connected_module_is_still_asked_for_its_status(void)
@@ -598,6 +601,46 @@ static void a_connected_module_is_still_asked_for_its_status(void)
     CHECK(!poll(connected_ms + BT_MODULE_QUERY_PERIOD_MS - 1, &frame));
     CHECK(poll(connected_ms + BT_MODULE_QUERY_PERIOD_MS, &frame));
     CHECK(frame_is(&frame, "CQ00"));
+}
+
+static void headphones_that_connected_themselves_are_named_to_the_module_once(void)
+{
+    BtModuleFrame frame;
+    power_on(START_MS);
+    receive_text("CV15", START_MS + 200);
+    settle(START_MS + 200);
+    receive_connected(PHONES, "WH-1000XM4", START_MS + 800);
+    settle(START_MS + 800);
+    CHECK_EQUAL(HAL_BLUETOOTH_CONNECTED, module.status.state);
+    CHECK(poll(START_MS + 900, &frame));
+    if (!frame_is_connect(&frame, "CH06", PHONES)) {
+        CHECK(poll(START_MS + 901, &frame));
+    }
+    CHECK(frame_is_connect(&frame, "CH06", PHONES));
+    receive_text("CHER", START_MS + 1000);
+    settle(START_MS + 1000);
+    CHECK_EQUAL(HAL_BLUETOOTH_CONNECTED, module.status.state);
+    for (uint32_t step = 0; step < 4; step++) {
+        if (poll(START_MS + 1100 + step, &frame)) {
+            CHECK(!frame_is_connect(&frame, "CH06", PHONES));
+        }
+    }
+}
+
+static void a_link_the_player_asked_for_is_not_named_again(void)
+{
+    BtModuleFrame frame;
+    found_phones();
+    bt_module_connect(&module, &module.status.devices[0], CONNECT_MS, &frame);
+    receive_text("CLOK", CONNECT_MS + 1000);
+    receive_connected(PHONES, "WH-1000XM4", CONNECT_MS + 1000);
+    settle(CONNECT_MS + 1000);
+    CHECK_EQUAL(HAL_BLUETOOTH_CONNECTED, module.status.state);
+    for (uint32_t step = 0; step < 4; step++) {
+        if (poll(CONNECT_MS + 1100 + step, &frame)) {
+            CHECK(!frame_is_connect(&frame, "CH06", PHONES));
+        }
+    }
 }
 
 static void a_freshly_ready_module_is_asked_every_half_second(void)
@@ -971,6 +1014,8 @@ static void a_new_link_is_told_the_stream_is_off(void)
     receive_connected(PHONES, "WH-1000XM4", START_MS + 400);
     CHECK(poll(START_MS + 400 + BT_MODULE_SILENCE_MS, &frame));
     CHECK(frame_bytes_are(&frame, STREAM_OFF, sizeof STREAM_OFF));
+    CHECK(poll(START_MS + 405, &frame));
+    CHECK(frame_is_connect(&frame, "CH06", PHONES));
     CHECK(!poll(START_MS + 410, &frame));
 }
 
@@ -1038,6 +1083,8 @@ int main(void)
         TEST_CASE(a_long_connected_name_is_cut),
         TEST_CASE(chok_connects_the_picked_device),
         TEST_CASE(a_connected_module_is_still_asked_for_its_status),
+        TEST_CASE(headphones_that_connected_themselves_are_named_to_the_module_once),
+        TEST_CASE(a_link_the_player_asked_for_is_not_named_again),
         TEST_CASE(a_freshly_ready_module_is_asked_every_half_second),
         TEST_CASE(two_other_status_letters_in_a_row_mean_the_link_dropped),
         TEST_CASE(one_odd_status_letter_keeps_the_link_and_checks_again_soon),

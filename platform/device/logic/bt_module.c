@@ -246,6 +246,9 @@ static void mark_connected(BtModule *module, uint32_t now_ms)
 static void handle_link(BtModule *module, const uint8_t *bytes, uint32_t size, uint32_t now_ms)
 {
     bool failed = size == WORD_FRAME_SIZE && word_is(bytes + 2, 'E', 'R');
+    if (failed && module->status.state == HAL_BLUETOOTH_CONNECTED) {
+        return;
+    }
     if (failed) {
         finish_connect(module, HAL_BLUETOOTH_PAIRING_FAILED, now_ms);
     } else if (bytes[1] == 'H') {
@@ -448,6 +451,16 @@ static bool address_command(BtModule *module, char letter, uint32_t now_ms, BtMo
     return true;
 }
 
+static bool adopt_link(BtModule *module, uint32_t now_ms, BtModuleFrame *frame)
+{
+    if (module->targeted) {
+        return false;
+    }
+    module->targeted = true;
+    module->target = module->status.connected;
+    return address_command(module, 'H', now_ms, frame);
+}
+
 static void start_waiting(BtModule *module, HalBluetoothState state, uint32_t now_ms)
 {
     set_state(module, state, now_ms);
@@ -482,6 +495,7 @@ bool bt_module_connect(BtModule *module, const HalBluetoothDevice *device, uint3
         return false;
     }
     module->target = *device;
+    module->targeted = true;
     module->status.pairing = HAL_BLUETOOTH_PAIRING_NONE;
     start_waiting(module, HAL_BLUETOOTH_CONNECTING, now_ms);
     return address_command(module, 'L', now_ms, frame);
@@ -610,7 +624,8 @@ bool bt_module_poll(BtModule *module, uint32_t now_ms, BtModuleFrame *frame)
         return follow_connect(module, now_ms, frame) || query_status(module, now_ms, frame);
     case HAL_BLUETOOTH_CONNECTED:
         return answer_play_report(module, now_ms, frame) ||
-               send_pending_stream(module, now_ms, frame) || query_status(module, now_ms, frame);
+               send_pending_stream(module, now_ms, frame) || adopt_link(module, now_ms, frame) ||
+               query_status(module, now_ms, frame);
     case HAL_BLUETOOTH_READY:
         return query_status(module, now_ms, frame);
     default:
