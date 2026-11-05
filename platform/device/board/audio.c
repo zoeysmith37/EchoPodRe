@@ -44,7 +44,7 @@ enum {
     MILLISECONDS_PER_SECOND = 1000,
     JACK_POLL_MS = 10,
     SNIFF_BYTES = 21,
-    FAST_STREAM_RATE = 48000
+    FAST_STREAM_RATE = 44100
 };
 
 typedef enum SourceKind {

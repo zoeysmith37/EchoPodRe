@@ -162,8 +162,7 @@ void board_core1_set_fast(bool fast)
 
 static uint32_t stream_divider(Core1Program program, uint32_t pll_mhz)
 {
-    bool heavy = program == CORE1_PROGRAM_AAC || program == CORE1_PROGRAM_OPUS ||
-                 equalizing(program) || fast_stream;
+    bool heavy = program == CORE1_PROGRAM_AAC || program == CORE1_PROGRAM_OPUS || fast_stream;
     return heavy && pll_mhz <= FULL_SPEED_MHZ ? 1 : core1_divider_for(pll_mhz);
 }
 
@@ -181,7 +180,7 @@ void board_core1_set_equalizer(const EqualizerCurve *curve)
 {
     equalizer_curve = *curve;
     if (streaming && streaming_program == CORE1_PROGRAM_FLAC) {
-        share_equalizer(streaming_divider == 1);
+        share_equalizer(equalizing(streaming_program));
     }
 }
 
@@ -208,7 +207,7 @@ bool board_core1_start_stream(Core1Program program)
     if (result == CORE1_OK) {
         register_write(CORE1_SHARED_COMMAND, CORE1_COMMAND_STREAM);
         register_write(CORE1_SHARED_ACCEL_CLASSES, accel_classes);
-        share_equalizer(equalizing(program) && divider == 1);
+        share_equalizer(equalizing(program));
         result = core1_run(&BUS, REPLY_TIMEOUT_MS);
     }
     board_start_record_step_done();
