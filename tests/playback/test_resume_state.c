@@ -26,6 +26,11 @@ static ResumeState sample_state(void)
         .repeat = REPEAT_ALL,
         .volume = 37,
         .cursor = {.position = 17, .album_track = 4},
+        .format_codec = 1,
+        .format_bits = 24,
+        .format_channels = 2,
+        .format_kbps = 2304,
+        .format_rate = 96000,
         .track = 1240,
         .position_ms = 183456,
     };
@@ -42,7 +47,7 @@ static void rewrite_checksum(uint8_t *bytes)
 static void a_state_survives_a_round_trip(void)
 {
     ResumeState original = sample_state();
-    uint8_t bytes[RESUME_STATE_SIZE];
+    uint8_t bytes[RESUME_STATE_FULL_SIZE];
     ResumeState decoded;
     resume_state_encode(&original, bytes);
     CHECK(resume_state_decode(bytes, sizeof bytes, &decoded));
@@ -60,6 +65,10 @@ static void a_state_survives_a_round_trip(void)
     CHECK_EQUAL(original.cursor.album_track, decoded.cursor.album_track);
     CHECK_EQUAL(original.track, decoded.track);
     CHECK_EQUAL(original.position_ms, decoded.position_ms);
+    CHECK_EQUAL(original.format_codec, decoded.format_codec);
+    CHECK_EQUAL(original.format_rate, decoded.format_rate);
+    CHECK_EQUAL(original.format_bits, decoded.format_bits);
+    CHECK_EQUAL(original.format_kbps, decoded.format_kbps);
     CHECK(!decoded.from_up_next);
 }
 
@@ -67,7 +76,7 @@ static void a_song_from_up_next_is_remembered(void)
 {
     ResumeState original = sample_state();
     original.from_up_next = true;
-    uint8_t bytes[RESUME_STATE_SIZE];
+    uint8_t bytes[RESUME_STATE_FULL_SIZE];
     ResumeState decoded;
     resume_state_encode(&original, bytes);
     CHECK(resume_state_decode(bytes, sizeof bytes, &decoded));
@@ -77,7 +86,7 @@ static void a_song_from_up_next_is_remembered(void)
 static void a_wrong_magic_is_rejected(void)
 {
     ResumeState state = sample_state();
-    uint8_t bytes[RESUME_STATE_SIZE];
+    uint8_t bytes[RESUME_STATE_FULL_SIZE];
     resume_state_encode(&state, bytes);
     bytes[0] = 'X';
     rewrite_checksum(bytes);
@@ -87,7 +96,7 @@ static void a_wrong_magic_is_rejected(void)
 static void a_corrupted_byte_fails_the_checksum(void)
 {
     ResumeState state = sample_state();
-    uint8_t bytes[RESUME_STATE_SIZE];
+    uint8_t bytes[RESUME_STATE_FULL_SIZE];
     resume_state_encode(&state, bytes);
     bytes[33] ^= 0x01;
     CHECK(!resume_state_decode(bytes, sizeof bytes, &state));
@@ -96,7 +105,7 @@ static void a_corrupted_byte_fails_the_checksum(void)
 static void a_short_file_is_rejected(void)
 {
     ResumeState state = sample_state();
-    uint8_t bytes[RESUME_STATE_SIZE];
+    uint8_t bytes[RESUME_STATE_FULL_SIZE];
     resume_state_encode(&state, bytes);
     CHECK(!resume_state_decode(bytes, RESUME_STATE_SIZE - 1, &state));
 }
@@ -104,7 +113,7 @@ static void a_short_file_is_rejected(void)
 static void unknown_modes_are_rejected(void)
 {
     ResumeState state = sample_state();
-    uint8_t bytes[RESUME_STATE_SIZE];
+    uint8_t bytes[RESUME_STATE_FULL_SIZE];
     resume_state_encode(&state, bytes);
     bytes[SHUFFLE_FIELD] = 9;
     rewrite_checksum(bytes);
@@ -118,7 +127,7 @@ static void playlist_sources_are_accepted(void)
                                       .group = LIBRARY_PLAYLISTS,
                                       .subject = 0,
                                       .artist = LIBRARY_NONE};
-    uint8_t bytes[RESUME_STATE_SIZE];
+    uint8_t bytes[RESUME_STATE_FULL_SIZE];
     ResumeState decoded;
     resume_state_encode(&state, bytes);
     CHECK(resume_state_decode(bytes, sizeof bytes, &decoded));

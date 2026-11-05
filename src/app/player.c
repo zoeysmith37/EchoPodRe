@@ -233,6 +233,7 @@ void player_init(Player *player, const Library *library)
     player->volume = PLAYER_DEFAULT_VOLUME;
     player->has_track = false;
     player->track = 0;
+    player->remembered_format = (HalAudioFormat){.codec = HAL_AUDIO_CODEC_UNKNOWN};
     player->token_counter = 0;
     player->current_token = 0;
     player->last_save_ms = 0;
@@ -492,6 +493,8 @@ bool player_jump_to_queue(Player *player, PlayQueueCursor cursor)
     return started;
 }
 
+static HalAudioFormat current_format(const Player *player);
+
 void player_release_output(Player *player)
 {
     if (!player->loaded) {
@@ -499,6 +502,8 @@ void player_release_output(Player *player)
     }
     player->paused_position_ms = hal_audio_status().position_ms;
     player_save(player);
+    player->remembered_format = current_format(player);
+    player->remembered_track = player->track;
     player->loaded = false;
     player->has_next = false;
     if (player->state == PLAYER_PLAYING) {
@@ -563,7 +568,13 @@ bool player_save(Player *player)
         .position_ms = current_position(player),
         .from_up_next = player->from_up_next,
     };
-    uint8_t bytes[RESUME_STATE_SIZE];
+    HalAudioFormat format = current_format(player);
+    state.format_codec = (uint8_t)format.codec;
+    state.format_bits = format.bits_per_sample;
+    state.format_channels = format.channels;
+    state.format_kbps = (uint16_t)format.bitrate_kbps;
+    state.format_rate = format.sample_rate;
+    uint8_t bytes[RESUME_STATE_FULL_SIZE];
     resume_state_encode(&state, bytes);
     return hal_file_write(PLAYER_RESUME_PATH, bytes, sizeof bytes);
 }
@@ -571,13 +582,14 @@ bool player_save(Player *player)
 static bool read_resume_state(ResumeState *state)
 {
     HalFile file;
-    uint8_t bytes[RESUME_STATE_SIZE];
+    uint8_t bytes[RESUME_STATE_FULL_SIZE];
     if (!hal_file_open(&file, PLAYER_RESUME_PATH)) {
         return false;
     }
-    bool read = file.size >= RESUME_STATE_SIZE && hal_file_read(file, 0, bytes, sizeof bytes);
+    uint32_t length = file.size < sizeof bytes ? file.size : sizeof bytes;
+    bool read = length >= RESUME_STATE_SIZE && hal_file_read(file, 0, bytes, length);
     hal_file_close(&file);
-    return read && resume_state_decode(bytes, sizeof bytes, state);
+    return read && resume_state_decode(bytes, length, state);
 }
 
 static bool rebuild_queue(Player *player, const ResumeState *state)
@@ -620,6 +632,12 @@ bool player_restore(Player *player)
     player->shuffle = state.plan.shuffle;
     player->state = PLAYER_PAUSED;
     player->paused_position_ms = state.position_ms;
+    player->remembered_track = state.track;
+    player->remembered_format = (HalAudioFormat){.codec = (HalAudioCodec)state.format_codec,
+                                                 .sample_rate = state.format_rate,
+                                                 .bits_per_sample = state.format_bits,
+                                                 .channels = state.format_channels,
+                                                 .bitrate_kbps = state.format_kbps};
     note_spoken(player, player->track);
     player_change_volume(player, (int)state.volume - (int)player->volume);
     return true;
@@ -629,7 +647,7 @@ static HalAudioFormat current_format(const Player *player)
 {
     HalAudioFormat unknown = {.codec = HAL_AUDIO_CODEC_UNKNOWN};
     if (!player->loaded) {
-        return unknown;
+        return player->track == player->remembered_track ? player->remembered_format : unknown;
     }
     HalAudioStatus status = hal_audio_status();
     return status.token == player->current_token ? status.format : unknown;

@@ -22,6 +22,11 @@ enum {
     POSITION_FIELD = 32,
     FROM_UP_NEXT_FIELD = 36,
     CHECKSUM_FIELD = 40,
+    FORMAT_CODEC_FIELD = 44,
+    FORMAT_BITS_FIELD = 45,
+    FORMAT_CHANNELS_FIELD = 46,
+    FORMAT_KBPS_FIELD = 48,
+    FORMAT_RATE_FIELD = 52,
     MAGIC_SIZE = 4,
     BITS_PER_BYTE = 8
 };
@@ -68,7 +73,7 @@ static void encode_plan(const PlayQueuePlan *plan, uint8_t *bytes)
 
 void resume_state_encode(const ResumeState *state, uint8_t *bytes)
 {
-    for (int index = 0; index < RESUME_STATE_SIZE; index++) {
+    for (int index = 0; index < RESUME_STATE_FULL_SIZE; index++) {
         bytes[index] = index < MAGIC_SIZE ? MAGIC[index] : 0;
     }
     put_u16(bytes, VERSION_FIELD, VERSION);
@@ -82,6 +87,11 @@ void resume_state_encode(const ResumeState *state, uint8_t *bytes)
     put_u32(bytes, POSITION_FIELD, state->position_ms);
     bytes[FROM_UP_NEXT_FIELD] = state->from_up_next ? 1 : 0;
     put_u32(bytes, CHECKSUM_FIELD, checksum_of(bytes));
+    bytes[FORMAT_CODEC_FIELD] = state->format_codec;
+    bytes[FORMAT_BITS_FIELD] = state->format_bits;
+    bytes[FORMAT_CHANNELS_FIELD] = state->format_channels;
+    put_u16(bytes, FORMAT_KBPS_FIELD, state->format_kbps);
+    put_u32(bytes, FORMAT_RATE_FIELD, state->format_rate);
 }
 
 static bool header_valid(const uint8_t *bytes)
@@ -138,5 +148,12 @@ bool resume_state_decode(const uint8_t *bytes, uint32_t length, ResumeState *sta
         .position_ms = get_u32(bytes, POSITION_FIELD),
         .from_up_next = bytes[FROM_UP_NEXT_FIELD] != 0,
     };
+    if (length >= RESUME_STATE_FULL_SIZE) {
+        state->format_codec = bytes[FORMAT_CODEC_FIELD];
+        state->format_bits = bytes[FORMAT_BITS_FIELD];
+        state->format_channels = bytes[FORMAT_CHANNELS_FIELD];
+        state->format_kbps = get_u16(bytes, FORMAT_KBPS_FIELD);
+        state->format_rate = get_u32(bytes, FORMAT_RATE_FIELD);
+    }
     return true;
 }

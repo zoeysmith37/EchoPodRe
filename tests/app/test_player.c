@@ -82,6 +82,21 @@ static void the_status_carries_the_playing_tracks_format(void)
     CHECK_EQUAL(2304, format.bitrate_kbps);
 }
 
+static void a_resumed_track_shows_its_format_before_it_plays(void)
+{
+    Player *started = playing(1);
+    fake_hal_audio_set_format(HI_RES_FLAC);
+    CHECK(player_save(started));
+    Player resumed;
+    player_init(&resumed, &fixture.library);
+    CHECK(player_restore(&resumed));
+    HalAudioFormat format = player_status(&resumed).format;
+    CHECK_EQUAL(HAL_AUDIO_CODEC_FLAC, format.codec);
+    CHECK_EQUAL(96000, format.sample_rate);
+    CHECK_EQUAL(24, format.bits_per_sample);
+    CHECK_EQUAL(2304, format.bitrate_kbps);
+}
+
 static void the_format_waits_for_the_audio_to_reach_the_track(void)
 {
     Player *started = playing(0);
@@ -376,7 +391,7 @@ static void a_session_from_another_library_is_ignored(void)
 {
     fresh_player();
     ResumeState foreign = {.library_fingerprint = 1, .plan = {.source = back_in_black()}};
-    uint8_t bytes[RESUME_STATE_SIZE];
+    uint8_t bytes[RESUME_STATE_FULL_SIZE];
     resume_state_encode(&foreign, bytes);
     hal_file_write("/.echo/resume.bin", bytes, sizeof bytes);
     CHECK(!player_restore(&player));
@@ -587,6 +602,7 @@ int main(void)
     static const TestCase cases[] = {
         TEST_CASE(playing_a_list_starts_the_selected_track),
         TEST_CASE(the_status_carries_the_playing_tracks_format),
+        TEST_CASE(a_resumed_track_shows_its_format_before_it_plays),
         TEST_CASE(the_format_waits_for_the_audio_to_reach_the_track),
         TEST_CASE(the_status_counts_the_place_in_the_queue),
         TEST_CASE(the_following_track_is_queued_for_gapless_playback),

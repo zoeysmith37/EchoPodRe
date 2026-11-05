@@ -6,7 +6,8 @@
 #include "playback/play_queue.h"
 
 enum {
-    RESUME_STATE_SIZE = 44
+    RESUME_STATE_SIZE = 44,
+    RESUME_STATE_FULL_SIZE = 56
 };
 
 typedef struct ResumeState {
@@ -18,6 +19,11 @@ typedef struct ResumeState {
     uint16_t track;
     uint32_t position_ms;
     bool from_up_next;
+    uint8_t format_codec;
+    uint8_t format_bits;
+    uint8_t format_channels;
+    uint16_t format_kbps;
+    uint32_t format_rate;
 } ResumeState;
 
 void resume_state_encode(const ResumeState *state, uint8_t *bytes);
