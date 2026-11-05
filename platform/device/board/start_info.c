@@ -59,9 +59,7 @@ void device_fault_handler(const uint32_t *frame)
     start_record_fault(&record, register_read(SCB_CFSR), register_read(SCB_HFSR),
                        frame[STACKED_PC_WORD]);
     board_panic_fault(frame, register_read(SCB_CFSR));
-    for (;;) {
-        board_watchdog_kick();
-    }
+    board_panic_wait_for_power();
 }
 
 __attribute__((naked)) void device_fault_entry(void)

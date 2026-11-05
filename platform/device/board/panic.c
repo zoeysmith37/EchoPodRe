@@ -6,7 +6,10 @@
 #include "device/panic_text.h"
 #include "hal/display.h"
 #include "hal/system.h"
+#include "registers.h"
 #include "usb.h"
+
+#define SYSTICK_COUNTED 0x10000u
 
 enum {
     SCALE = 2,
@@ -140,6 +143,22 @@ void board_panic_poll_power(uint32_t now_ms)
     }
     if (now_ms - power_down_since_ms >= POWER_HOLD_MS) {
         board_power_cut();
+    }
+}
+
+void board_panic_wait_for_power(void)
+{
+    uint32_t held_ms = 0;
+    for (;;) {
+        board_watchdog_kick();
+        if ((register_read(SYSTICK_CTRL) & SYSTICK_COUNTED) == 0) {
+            continue;
+        }
+        held_ms = board_power_key_down() ? held_ms + 1 : 0;
+        if (held_ms >= POWER_HOLD_MS) {
+            board_backlight_off();
+            board_power_cut_now();
+        }
     }
 }
 

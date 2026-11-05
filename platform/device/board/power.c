@@ -78,6 +78,16 @@ HalBattery hal_power_battery(void)
                         .millivolts = (uint16_t)battery_gauge_recent_millivolts(&gauge)};
 }
 
+void board_power_cut_now(void)
+{
+    __asm__ volatile("cpsid i" ::: "memory");
+    gpio_mux(POWER_HOLD, GPIO_FUNCTION_GPIO);
+    gpio_output(POWER_HOLD, false);
+    for (;;) {
+        board_watchdog_kick();
+    }
+}
+
 void board_power_cut(void)
 {
     board_backlight_off();

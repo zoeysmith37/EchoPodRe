@@ -69,6 +69,8 @@ void board_main(void);
 bool board_usb_listening(void);
 void board_power_hold(void);
 void board_power_cut(void);
+void board_power_cut_now(void);
+void board_panic_wait_for_power(void);
 bool board_power_key_down(void);
 void board_panic_poll_power(uint32_t now_ms);
 void board_bluetooth_off(void);
