@@ -245,7 +245,8 @@ static uint32_t ring_frames(const AudioEngine *engine)
 
 static uint32_t free_space(const AudioEngine *engine)
 {
-    return ring_frames(engine) - (engine->produced - engine->consumed);
+    uint32_t used = engine->produced - engine->consumed;
+    return used < ring_frames(engine) ? ring_frames(engine) - used : 0;
 }
 
 static uint32_t output_word(int32_t sample)
@@ -409,6 +410,10 @@ static void drop_finished_segments(AudioEngine *engine)
 void audio_engine_observe(AudioEngine *engine, uint32_t consumed)
 {
     engine->consumed = consumed;
+    if ((int32_t)(engine->produced - engine->consumed) > (int32_t)ring_frames(engine)) {
+        engine->produced = engine->consumed;
+        engine->quiet_to = engine->consumed;
+    }
     if ((int32_t)(engine->produced - engine->consumed) < 0) {
         if (engine->decoding) {
             engine->stats.underruns++;

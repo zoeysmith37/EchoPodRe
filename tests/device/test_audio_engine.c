@@ -203,6 +203,14 @@ static void playing_fills_the_ring_with_the_track(void)
     CHECK_EQUAL(0u, status.position_ms);
 }
 
+static void a_position_that_jumps_back_does_not_hang_the_pump(void)
+{
+    start_engine();
+    audio_engine_pump(&engine, 100000);
+    audio_engine_pump(&engine, 0);
+    CHECK_EQUAL((uint32_t)RING_FRAMES, audio_engine_buffered(&engine, 0));
+}
+
 static void use_a_cut_at_one_kilohertz(void)
 {
     EqualizerCurve curve = {.band_count = 1};
@@ -613,6 +621,7 @@ int main(void)
         TEST_CASE(the_dma_overtaking_the_decoder_counts_an_underrun),
         TEST_CASE(every_decoded_frame_is_counted),
         TEST_CASE(playing_fills_the_ring_with_the_track),
+        TEST_CASE(a_position_that_jumps_back_does_not_hang_the_pump),
         TEST_CASE(the_equalizer_shapes_what_the_main_core_decodes),
         TEST_CASE(frames_core_1_already_equalized_pass_straight_through),
         TEST_CASE(the_position_follows_what_the_dma_consumed),
