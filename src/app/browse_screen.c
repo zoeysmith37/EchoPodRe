@@ -374,23 +374,25 @@ static void keep_audio_fed(void *context)
     hal_audio_service();
 }
 
-static void refresh_favorites(BrowsePool *pool)
+static void refresh_favorites(BrowsePool *pool, const FavoritesStore *store)
 {
-    const FavoritesStore *store = pool->config.favorites;
-    if (pool->favorites_collected && pool->favorites_revision == store->revision) {
+    if (pool->collected_from == store && pool->favorites_revision == store->revision) {
         return;
     }
     FavoritesCollector collector = {.albums = pool->favorite_albums,
                                     .capacity = FAVORITES_CAPACITY,
                                     .between_albums = keep_audio_fed};
-    pool->favorite_count = favorites_collect(&store->favorites, pool->config.library, collector);
+    pool->favorite_count =
+        store == pool->config.favorites
+            ? favorites_collect(&store->favorites, pool->config.library, collector)
+            : favorites_collect_in_order(&store->favorites, pool->config.library, collector);
     pool->favorites_revision = store->revision;
-    pool->favorites_collected = true;
+    pool->collected_from = store;
 }
 
 static void collect_favorites(BrowseScreen *browse)
 {
-    refresh_favorites(browse->pool);
+    refresh_favorites(browse->pool, browse->listed);
     browse->count = browse->pool->favorite_count;
     list_view_select(&browse->list, browse->list.selected, browse->now_ms);
 }
@@ -526,7 +528,8 @@ static void draw_empty(Canvas *canvas, const Theme *theme, Rect content, const c
 static const char *empty_message(const BrowseScreen *browse)
 {
     if (browse->favorites_only) {
-        return i18n_text(STR_MENU_NO_FAVORITES);
+        return i18n_text(browse->listed == browse->pool->config.favorites ? STR_MENU_NO_FAVORITES
+                                                                          : STR_MENU_NO_RECENT);
     }
     if (browse->shelf_root) {
         return i18n_text(browse->shelf == SPOKEN_PODCAST ? STR_MENU_NO_SHOWS : STR_MENU_NO_BOOKS);
@@ -551,7 +554,7 @@ void browse_pool_init(BrowsePool *pool, BrowsePoolConfig config)
 {
     pool->config = config;
     pool->row_uses = 0;
-    pool->favorites_collected = false;
+    pool->collected_from = NULL;
     for (int slot = 0; slot < BROWSE_ROW_CACHES; slot++) {
         pool->rows[slot] = (BrowseRows){.level = NO_LEVEL};
     }
@@ -614,9 +617,9 @@ Screen *browse_pool_open(BrowsePool *pool, int level, BrowseQuery query)
     return &browse->screen;
 }
 
-Screen *browse_pool_open_favorites(BrowsePool *pool, int level)
+static Screen *open_listed(BrowsePool *pool, int level, const FavoritesStore *store, StringId name)
 {
-    if (pool->config.favorites == NULL) {
+    if (store == NULL) {
         return NULL;
     }
     Screen *screen = browse_pool_open(pool, level, browse_root_query(BROWSE_ALBUMS));
@@ -625,11 +628,22 @@ Screen *browse_pool_open_favorites(BrowsePool *pool, int level)
     }
     BrowseScreen *browse = &pool->screens[level];
     StringBuilder title = string_builder_make(browse->title, sizeof browse->title);
-    string_builder_append(&title, i18n_text(STR_MENU_FAVORITES));
+    string_builder_append(&title, i18n_text(name));
     browse->favorites_only = true;
+    browse->listed = store;
     browse->model.section = NULL;
     collect_favorites(browse);
     return screen;
+}
+
+Screen *browse_pool_open_favorites(BrowsePool *pool, int level)
+{
+    return open_listed(pool, level, pool->config.favorites, STR_MENU_FAVORITES);
+}
+
+Screen *browse_pool_open_recent(BrowsePool *pool, int level)
+{
+    return open_listed(pool, level, pool->config.recent, STR_MENU_RECENT);
 }
 
 static BrowseQuery shelf_query(const BrowsePool *pool, SpokenKind shelf, bool *found)

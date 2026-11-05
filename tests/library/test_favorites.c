@@ -99,6 +99,21 @@ static void favorite_albums_are_collected_in_album_order(void)
     CHECK_EQUAL(3, albums[1]);
 }
 
+static void recent_albums_come_back_newest_first(void)
+{
+    Library *library = fixture_library_open(&fixture);
+    Favorites *list = empty_favorites();
+    favorites_put_first(list, library_album_key(library, 1), 2);
+    favorites_put_first(list, library_album_key(library, 3), 2);
+    favorites_put_first(list, library_album_key(library, 1), 2);
+    favorites_put_first(list, library_album_key(library, 2), 2);
+    uint16_t albums[FIXTURE_ALBUMS];
+    FavoritesCollector collector = {.albums = albums, .capacity = FIXTURE_ALBUMS};
+    CHECK_EQUAL(2, favorites_collect_in_order(list, library, collector));
+    CHECK_EQUAL(2, albums[0]);
+    CHECK_EQUAL(1, albums[1]);
+}
+
 static void collecting_stops_at_the_capacity(void)
 {
     Library *library = fixture_library_open(&fixture);
@@ -130,6 +145,7 @@ int main(void)
         TEST_CASE(an_empty_list_survives_a_round_trip),
         TEST_CASE(a_corrupted_file_is_rejected),
         TEST_CASE(favorite_albums_are_collected_in_album_order),
+        TEST_CASE(recent_albums_come_back_newest_first),
         TEST_CASE(collecting_stops_at_the_capacity),
         TEST_CASE(albums_that_left_the_library_are_not_collected),
     };

@@ -7,6 +7,11 @@
 #include "library/library.h"
 
 extern const char FAVORITES_STORE_PATH[];
+extern const char RECENT_STORE_PATH[];
+
+enum {
+    RECENT_CAPACITY = 20
+};
 
 typedef enum FavoriteChange {
     FAVORITE_ADDED,
@@ -26,6 +31,8 @@ typedef struct FavoritesStore {
 } FavoritesStore;
 
 void favorites_store_load(FavoritesStore *store, const Library *library);
+void favorites_store_load_from(FavoritesStore *store, const Library *library, const char *path);
+void favorites_store_note_recent(FavoritesStore *store, uint16_t album);
 bool favorites_store_contains_album(const FavoritesStore *store, uint16_t album);
 FavoriteResult favorites_store_toggle_album(FavoritesStore *store, uint16_t album);
 const char *favorites_store_message(FavoriteResult result);

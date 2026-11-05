@@ -79,6 +79,18 @@ bool favorites_toggle(Favorites *favorites, uint32_t key)
     return true;
 }
 
+void favorites_put_first(Favorites *favorites, uint32_t key, uint16_t limit)
+{
+    int position = find_key(favorites, key);
+    if (position < 0) {
+        position = favorites->count < limit ? favorites->count++ : limit - 1;
+    }
+    for (int index = position; index > 0; index--) {
+        favorites->keys[index] = favorites->keys[index - 1];
+    }
+    favorites->keys[0] = key;
+}
+
 uint32_t favorites_encode(const Favorites *favorites, uint8_t *bytes)
 {
     for (int index = 0; index < MAGIC_SIZE; index++) {
@@ -154,4 +166,28 @@ uint16_t favorites_collect_albums(const Favorites *favorites, const Library *lib
 {
     FavoritesCollector collector = {.albums = albums, .capacity = capacity};
     return favorites_collect(favorites, library, collector);
+}
+
+uint16_t favorites_collect_in_order(const Favorites *favorites, const Library *library,
+                                    FavoritesCollector collector)
+{
+    uint16_t wanted = favorites->count < collector.capacity ? favorites->count : collector.capacity;
+    for (uint16_t index = 0; index < wanted; index++) {
+        collector.albums[index] = UINT16_MAX;
+    }
+    uint32_t album_count = library_count(library, LIBRARY_ALBUMS);
+    for (uint32_t album = 0; album < album_count; album++) {
+        pause_between_albums(collector, album);
+        int position = find_key(favorites, library_album_key(library, album));
+        if (position >= 0 && position < wanted) {
+            collector.albums[position] = (uint16_t)album;
+        }
+    }
+    uint16_t found = 0;
+    for (uint16_t index = 0; index < wanted; index++) {
+        if (collector.albums[index] != UINT16_MAX) {
+            collector.albums[found++] = collector.albums[index];
+        }
+    }
+    return found;
 }

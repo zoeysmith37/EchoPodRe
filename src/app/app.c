@@ -104,6 +104,8 @@ typedef struct AppState {
     SettingsStore settings;
     EqualizerStore equalizer;
     FavoritesStore favorites;
+    FavoritesStore recent;
+    uint32_t recent_track;
     SpokenStore spoken;
     CoverCache covers;
     PowerPolicy power;
@@ -235,6 +237,19 @@ static void read_input(void)
 }
 
 static void use_screen_key_behaviors(void);
+
+static void note_recent(PlayerStatus status)
+{
+    if (!status.has_track || status.spoken || status.state != PLAYER_PLAYING ||
+        status.track == app.recent_track) {
+        return;
+    }
+    app.recent_track = status.track;
+    LibraryTrack track;
+    if (library_read_track(&app.library.library, status.track, &track)) {
+        favorites_store_note_recent(&app.recent, track.album);
+    }
+}
 
 static uint32_t wanted_clock_mhz(void)
 {
@@ -747,6 +762,8 @@ static void start_playback(void)
     settings_store_restore_playback(&app.settings, &app.player, hal_clock_microseconds());
     player_restore(&app.player);
     favorites_store_load(&app.favorites, &app.library.library);
+    favorites_store_load_from(&app.recent, &app.library.library, RECENT_STORE_PATH);
+    app.recent_track = UINT32_MAX;
     spoken_store_load(&app.spoken, &app.library.library);
     player_set_resume(&app.player, spoken_store_resume(&app.spoken));
     cover_cache_open(&app.covers, &app.library.library);
@@ -780,6 +797,7 @@ static void start_screens(uint32_t now_ms)
         .spoken = &app.spoken,
         .settings = &app.settings,
         .favorites = &app.favorites,
+        .recent = &app.recent,
         .power = &app.power,
         .toast = &app.toast,
         .covers = &app.covers,
@@ -1039,6 +1057,7 @@ void app_step(void)
         player_update(&app.player, now_ms);
         bluetooth_link_step(&app.bluetooth, &app.player, now_ms);
         spoken_store_follow(&app.spoken, player_status(&app.player), now_ms);
+        note_recent(player_status(&app.player));
         explain_refusals(now_ms);
         update_power(now_ms);
     }

@@ -26,9 +26,12 @@ typedef struct Favorites {
 void favorites_clear(Favorites *favorites);
 bool favorites_contains(const Favorites *favorites, uint32_t key);
 bool favorites_toggle(Favorites *favorites, uint32_t key);
+void favorites_put_first(Favorites *favorites, uint32_t key, uint16_t limit);
 uint32_t favorites_encode(const Favorites *favorites, uint8_t *bytes);
 bool favorites_decode(const uint8_t *bytes, uint32_t length, Favorites *favorites);
 uint16_t favorites_collect_albums(const Favorites *favorites, const Library *library,
                                   uint16_t *albums, uint16_t capacity);
 uint16_t favorites_collect(const Favorites *favorites, const Library *library,
                            FavoritesCollector collector);
+uint16_t favorites_collect_in_order(const Favorites *favorites, const Library *library,
+                                    FavoritesCollector collector);

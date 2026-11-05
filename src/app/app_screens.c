@@ -12,7 +12,8 @@
 typedef enum MusicSource {
     MUSIC_COVER_FLOW,
     MUSIC_LIBRARY,
-    MUSIC_FAVORITES
+    MUSIC_FAVORITES,
+    MUSIC_RECENT
 } MusicSource;
 
 typedef struct MusicEntry {
@@ -39,6 +40,7 @@ static const MusicEntry MUSIC_ENTRIES[MUSIC_ITEM_COUNT] = {
     {STR_MENU_ALL_SONGS, MUSIC_LIBRARY, BROWSE_ALL_SONGS},
     {STR_MENU_PLAYLISTS, MUSIC_LIBRARY, BROWSE_PLAYLISTS},
     {STR_MENU_FAVORITES, MUSIC_FAVORITES, BROWSE_ALBUMS},
+    {STR_MENU_RECENT, MUSIC_RECENT, BROWSE_ALBUMS},
 };
 
 static bool player_has_track(const void *context)
@@ -73,6 +75,9 @@ static Screen *browse_screen_for(BrowseEntry *entry)
     if (entry->favorites) {
         return browse_pool_open_favorites(entry->pool, 0);
     }
+    if (entry->recent) {
+        return browse_pool_open_recent(entry->pool, 0);
+    }
     if (entry->shelf != SPOKEN_NONE) {
         return browse_pool_open_shelf(entry->pool, 0, entry->shelf);
     }
@@ -93,6 +98,7 @@ static MenuItem music_item(AppScreens *screens, const LibraryStore *store, int i
         .unavailable = &screens->no_library.screen,
         .query = browse_root_query(entry->kind),
         .favorites = entry->source == MUSIC_FAVORITES,
+        .recent = entry->source == MUSIC_RECENT,
         .fixed = entry->source == MUSIC_COVER_FLOW ? &screens->cover_flow.screen : NULL,
         .shelf = SPOKEN_NONE,
         .present = true,
@@ -112,6 +118,7 @@ static void build_music(AppScreens *screens, AppScreensContext context)
         .player = context.player,
         .now_playing = &screens->now_playing.screen,
         .favorites = context.favorites,
+        .recent = context.recent,
         .toast = context.toast,
         .spoken = context.spoken,
     };

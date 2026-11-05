@@ -51,6 +51,7 @@ enum {
     RED_COVER = 0xF800,
     BLUE_COVER = 0x001F,
     MUSIC_FAVORITES_INDEX = 8,
+    MUSIC_RECENT_INDEX = 9,
     DEFAULT_TIMEOUT_MS = 30000,
     SHORT_TIMEOUT_MS = 10000,
     IDLE_MS = 20000,
@@ -933,6 +934,7 @@ static void a_fresh_card_gets_the_player_files_and_a_first_scan(void)
     CHECK_EQUAL(4096, fake_hal_reserved_size("/.echo/upnext.bin"));
     CHECK_EQUAL(4096, fake_hal_reserved_size("/.echo/bluetooth.bin"));
     CHECK_EQUAL(4096, fake_hal_reserved_size("/.echo/equalizer.bin"));
+    CHECK_EQUAL(4096, fake_hal_reserved_size("/.echo/recent.bin"));
     step();
     CHECK_EQUAL(1, fake_hal_scratch_borrow_count());
     CHECK(toast_is("Library: 0 tracks"));
@@ -941,7 +943,7 @@ static void a_fresh_card_gets_the_player_files_and_a_first_scan(void)
 static void a_card_that_has_the_files_is_not_rescanned(void)
 {
     start_on_a_fresh_card(HAL_RESERVE_EXISTS);
-    CHECK_EQUAL(12, fake_hal_reserve_count());
+    CHECK_EQUAL(13, fake_hal_reserve_count());
     step();
     CHECK_EQUAL(0, fake_hal_scratch_borrow_count());
 }
@@ -1320,6 +1322,24 @@ static void favorites_survive_a_restart(void)
     open_albums_and_hold_the_first();
     restart_app();
     open_music_entry(MUSIC_FAVORITES_INDEX);
+    tap(KEY_PLAY);
+    CHECK(title_is("Back In Black"));
+}
+
+static void recently_played_starts_empty(void)
+{
+    start_app_with_library();
+    open_music_entry(MUSIC_RECENT_INDEX);
+    CHECK(title_is("Recently Played"));
+}
+
+static void a_played_album_shows_in_recently_played(void)
+{
+    start_app_with_library();
+    play_first_album_track();
+    step();
+    restart_app();
+    open_music_entry(MUSIC_RECENT_INDEX);
     tap(KEY_PLAY);
     CHECK(title_is("Back In Black"));
 }
@@ -1997,6 +2017,8 @@ int main(void)
         TEST_CASE(play_next_with_nothing_playing_starts_the_song),
         TEST_CASE(holding_play_in_favorites_removes_the_album),
         TEST_CASE(favorites_survive_a_restart),
+        TEST_CASE(recently_played_starts_empty),
+        TEST_CASE(a_played_album_shows_in_recently_played),
         TEST_CASE(a_toast_disappears_after_a_while),
         TEST_CASE(playlists_open_from_the_music_menu),
         TEST_CASE(the_start_screen_setting_opens_albums),

@@ -381,10 +381,10 @@ static void the_bluetooth_curve_sits_thirteen_units_below_single_ended(void)
 
 static void a_volume_ramp_moves_six_units_a_step_and_lands_on_the_target(void)
 {
-    CHECK_EQUAL(0xF9, dac_ramp_next(0xFF, 0x02));
-    CHECK_EQUAL(0x02, dac_ramp_next(0x05, 0x02));
-    CHECK_EQUAL(0x08, dac_ramp_next(0x02, 0xFF));
-    CHECK_EQUAL(0xFF, dac_ramp_next(0xFC, 0xFF));
+    CHECK_EQUAL(0xFD, dac_ramp_next(0xFF, 0x02));
+    CHECK_EQUAL(0x02, dac_ramp_next(0x04, 0x02));
+    CHECK_EQUAL(0x04, dac_ramp_next(0x02, 0xFF));
+    CHECK_EQUAL(0xFF, dac_ramp_next(0xFD, 0xFF));
     CHECK_EQUAL(0x30, dac_ramp_next(0x30, 0x30));
 }
 

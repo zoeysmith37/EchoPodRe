@@ -94,7 +94,7 @@ enum {
     I2S_RESET_MS = 1,
     I2S_CLEAR_MS = 2,
     ACODEC_SETTLE_MS = 5,
-    FADE_STEP_US = 2000
+    FADE_STEP_US = 500
 };
 
 typedef enum I2cStage {

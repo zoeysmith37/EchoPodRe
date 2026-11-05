@@ -27,7 +27,7 @@
 enum {
     HOME_ITEM_COUNT = 6,
     SHELF_COUNT = 2,
-    MUSIC_ITEM_COUNT = 9,
+    MUSIC_ITEM_COUNT = 10,
     PLAY_OPTION_COUNT = 4,
     DIAGNOSTICS_ITEM_COUNT = 17,
     START_PATH_CAPACITY = 2
@@ -58,6 +58,7 @@ typedef struct BrowseEntry {
     Screen *unavailable;
     BrowseQuery query;
     bool favorites;
+    bool recent;
     Screen *fixed;
     SpokenKind shelf;
     bool present;
@@ -97,6 +98,7 @@ typedef struct AppScreensContext {
     Player *player;
     SettingsStore *settings;
     FavoritesStore *favorites;
+    FavoritesStore *recent;
     PowerPolicy *power;
     Toast *toast;
     CoverCache *covers;

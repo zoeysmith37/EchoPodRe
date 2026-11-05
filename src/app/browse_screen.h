@@ -42,6 +42,7 @@ typedef struct BrowseScreen {
     BrowseQuery query;
     uint32_t count;
     bool favorites_only;
+    const FavoritesStore *listed;
     SpokenKind shelf;
     bool shelf_root;
     char title[BROWSE_TITLE_CAPACITY];
@@ -56,6 +57,7 @@ typedef struct BrowsePoolConfig {
     Player *player;
     Screen *now_playing;
     FavoritesStore *favorites;
+    FavoritesStore *recent;
     Toast *toast;
     SpokenStore *spoken;
 } BrowsePoolConfig;
@@ -75,7 +77,7 @@ struct BrowsePool {
     BrowseScreen screens[BROWSE_DEPTH];
     uint16_t favorite_albums[FAVORITES_CAPACITY];
     uint16_t favorite_count;
-    bool favorites_collected;
+    const FavoritesStore *collected_from;
     uint32_t favorites_revision;
     SongActions song_actions;
 };
@@ -83,4 +85,5 @@ struct BrowsePool {
 void browse_pool_init(BrowsePool *pool, BrowsePoolConfig config);
 Screen *browse_pool_open(BrowsePool *pool, int level, BrowseQuery query);
 Screen *browse_pool_open_favorites(BrowsePool *pool, int level);
+Screen *browse_pool_open_recent(BrowsePool *pool, int level);
 Screen *browse_pool_open_shelf(BrowsePool *pool, int level, SpokenKind shelf);
