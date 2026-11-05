@@ -530,6 +530,11 @@ static void wait_serving(uint32_t microseconds)
     } while (hal_clock_microseconds() - start < microseconds);
 }
 
+void dac_path_settle(uint32_t microseconds)
+{
+    wait_serving(microseconds);
+}
+
 static void fade_to(uint8_t target)
 {
     while (applied_volume != target) {

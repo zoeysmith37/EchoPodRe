@@ -599,12 +599,46 @@ static void a_connected_module_is_still_asked_for_its_status(void)
     CHECK(frame_is(&frame, "CQ00"));
 }
 
-static void another_status_letter_means_the_link_dropped(void)
+static void two_other_status_letters_in_a_row_mean_the_link_dropped(void)
 {
     connected_for(START_MS + 400);
     receive_text("CQI", START_MS + 500);
     settle(START_MS + 500);
+    CHECK_EQUAL(HAL_BLUETOOTH_CONNECTED, module.status.state);
+    receive_text("CQI", START_MS + 1000);
+    settle(START_MS + 1000);
     CHECK_EQUAL(HAL_BLUETOOTH_READY, module.status.state);
+}
+
+static void one_odd_status_letter_keeps_the_link_and_checks_again_soon(void)
+{
+    BtModuleFrame frame;
+    connected_for(START_MS + 400);
+    receive_text("CQI", START_MS + 500);
+    settle(START_MS + 500);
+    CHECK_EQUAL(HAL_BLUETOOTH_CONNECTED, module.status.state);
+    CHECK(poll(START_MS + 500 + BT_MODULE_LINK_QUERY_MS + BT_MODULE_SILENCE_MS, &frame));
+    CHECK(frame_is(&frame, "CQ00"));
+    receive_connected(PHONES, "WH-1000XM4", START_MS + 1100);
+    settle(START_MS + 1100);
+    receive_text("CQI", START_MS + 1200);
+    settle(START_MS + 1200);
+    CHECK_EQUAL(HAL_BLUETOOTH_CONNECTED, module.status.state);
+}
+
+static void a_connected_status_cut_short_still_connects(void)
+{
+    BtModuleFrame frame;
+    found_phones();
+    bt_module_connect(&module, &module.status.devices[0], CONNECT_MS, &frame);
+    uint8_t bytes[32] = {'C', 'Q', 'O', '2', '0'};
+    memcpy(bytes + 5, PHONES, 6);
+    memcpy(bytes + 11, "Buds", 4);
+    receive_bytes(bytes, 15, CONNECT_MS + 1000);
+    settle(CONNECT_MS + 1000);
+    CHECK_EQUAL(HAL_BLUETOOTH_CONNECTED, module.status.state);
+    CHECK(memcmp(PHONES, module.status.connected.address, 6) == 0);
+    CHECK(strcmp("Buds", module.status.connected.name) == 0);
 }
 
 static void disconnecting_sends_ct00_and_ctok_confirms_it(void)
@@ -833,6 +867,8 @@ static void a_dropped_link_clears_the_pairing(void)
     module.status.pairing = HAL_BLUETOOTH_PAIRED;
     receive_text("CQI", START_MS + 500);
     settle(START_MS + 500);
+    receive_text("CQI", START_MS + 1000);
+    settle(START_MS + 1000);
     CHECK_EQUAL(HAL_BLUETOOTH_PAIRING_NONE, module.status.pairing);
 }
 
@@ -939,6 +975,8 @@ static void a_dropped_link_ends_the_stream(void)
     poll(START_MS + 700, &frame);
     receive_text("CQI", START_MS + 800);
     settle(START_MS + 800);
+    receive_text("CQI", START_MS + 1300);
+    settle(START_MS + 1300);
     CHECK(!module.status.streaming);
 }
 
@@ -985,7 +1023,9 @@ int main(void)
         TEST_CASE(a_long_connected_name_is_cut),
         TEST_CASE(chok_connects_the_picked_device),
         TEST_CASE(a_connected_module_is_still_asked_for_its_status),
-        TEST_CASE(another_status_letter_means_the_link_dropped),
+        TEST_CASE(two_other_status_letters_in_a_row_mean_the_link_dropped),
+        TEST_CASE(one_odd_status_letter_keeps_the_link_and_checks_again_soon),
+        TEST_CASE(a_connected_status_cut_short_still_connects),
         TEST_CASE(disconnecting_sends_ct00_and_ctok_confirms_it),
         TEST_CASE(disconnecting_needs_a_link),
         TEST_CASE(a_disconnect_cancels_a_pending_connect),

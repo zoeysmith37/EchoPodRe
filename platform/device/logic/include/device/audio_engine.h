@@ -140,6 +140,10 @@ void audio_engine_stop(AudioEngine *engine);
 void audio_engine_observe(AudioEngine *engine, uint32_t consumed);
 void audio_engine_pump(AudioEngine *engine, uint32_t consumed);
 AudioEngineStats audio_engine_stats(const AudioEngine *engine);
+enum {
+    AUDIO_ENGINE_RESTART_LEAD_MS = 50
+};
+
 bool audio_engine_wants_rate(const AudioEngine *engine, uint32_t *rate);
 void audio_engine_restart(AudioEngine *engine);
 uint32_t audio_engine_rate(const AudioEngine *engine);

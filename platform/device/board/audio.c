@@ -30,6 +30,7 @@ enum {
     PEEK_SHIFT = 17,
     PREFILL_DIVISOR = 10,
     PREFILL_TIMEOUT_MS = 1000,
+    RATE_SETTLE_US = 40000,
     FILL_BUDGET_BYTES = 8192,
     IDLE_SHUTDOWN_MS = 3000,
     AUDIO_CLOCK_MHZ = 200,
@@ -70,6 +71,7 @@ static DmaItem items[RING_BLOCKS];
 static HalFile file;
 static bool engine_ready;
 static bool path_up;
+static bool settle_before_sound;
 static uint32_t path_rate;
 static bool transferring;
 static uint32_t consumed;
@@ -373,6 +375,10 @@ static bool start_transfer(uint32_t words, bool audible)
     transferring = true;
     dac_path_set_fade_service(serve_fade);
     if (audible) {
+        if (settle_before_sound) {
+            settle_before_sound = false;
+            dac_path_settle(RATE_SETTLE_US);
+        }
         dac_path_set_muted(false);
     }
     return true;
@@ -653,9 +659,19 @@ static void change_rate(void)
     if (!audio_engine_wants_rate(&engine, &rate)) {
         return;
     }
-    stop_transfer();
+    if (transferring) {
+        dac_path_set_muted(true);
+    }
+    if (path_up) {
+        dac_path_stop();
+        path_up = false;
+    }
+    dmac_stop();
+    transferring = false;
     audio_engine_restart(&engine);
+    settle_before_sound = true;
     if (!start_output(true)) {
+        settle_before_sound = false;
         audio_engine_stop(&engine);
     }
 }

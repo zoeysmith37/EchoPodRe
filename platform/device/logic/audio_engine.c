@@ -465,7 +465,11 @@ void audio_engine_restart(AudioEngine *engine)
     }
     reset_positions(engine);
     use_output_rate(engine);
-    push_segment(engine, engine->next_path, engine->next_token, 0, 0);
+    uint32_t lead = engine->output_rate * AUDIO_ENGINE_RESTART_LEAD_MS / MILLISECONDS_PER_SECOND;
+    while (engine->produced < lead) {
+        write_frame(engine, 0, 0);
+    }
+    push_segment(engine, engine->next_path, engine->next_token, engine->produced, 0);
 }
 
 uint32_t audio_engine_rate(const AudioEngine *engine)
@@ -489,7 +493,8 @@ AudioEngineStatus audio_engine_status(const AudioEngine *engine)
         return (AudioEngineStatus){.state = engine->state, .failed = engine->failed};
     }
     const AudioSegment *segment = &engine->segments[0];
-    uint32_t played = engine->consumed - segment->start;
+    uint32_t played =
+        (int32_t)(engine->consumed - segment->start) > 0 ? engine->consumed - segment->start : 0;
     uint32_t position =
         segment->rate == 0 ? segment->base_ms
                            : segment->base_ms + (uint32_t)((uint64_t)played *

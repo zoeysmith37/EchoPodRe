@@ -31,6 +31,7 @@ static void set_state(BtModule *module, HalBluetoothState state, uint32_t now_ms
         module->play_state = PLAY_STATE_STARTED;
         module->resend_stream = false;
     }
+    module->status_misses = 0;
     module->status.state = state;
     module->state_since_ms = now_ms;
     module->last_query_ms = now_ms;
@@ -220,7 +221,8 @@ static void handle_status(BtModule *module, const uint8_t *bytes, uint32_t size,
         copy_device(&module->status.connected, bytes + CONNECTED_HEADER_SIZE,
                     size - CONNECTED_HEADER_SIZE);
         set_state(module, HAL_BLUETOOTH_CONNECTED, now_ms);
-    } else if (module->status.state == HAL_BLUETOOTH_CONNECTED) {
+    } else if (module->status.state == HAL_BLUETOOTH_CONNECTED &&
+               ++module->status_misses >= BT_MODULE_STATUS_MISSES) {
         module->status.pairing = HAL_BLUETOOTH_PAIRING_NONE;
         set_state(module, HAL_BLUETOOTH_READY, now_ms);
     }
@@ -351,6 +353,11 @@ static void handle_frame(BtModule *module, const uint8_t *bytes, uint32_t size, 
     }
 }
 
+static bool short_connected_status(const uint8_t *bytes, uint32_t available)
+{
+    return bytes[1] == 'Q' && available >= CONNECTED_HEADER_SIZE + ADDRESS_SIZE && bytes[2] == 'O';
+}
+
 static uint32_t parse_at(BtModule *module, uint32_t start, bool silent, uint32_t now_ms)
 {
     const uint8_t *bytes = module->chunk + start;
@@ -363,6 +370,9 @@ static uint32_t parse_at(BtModule *module, uint32_t start, bool silent, uint32_t
     }
     uint32_t size = frame_size(bytes, available);
     if (size > available) {
+        if (silent && short_connected_status(bytes, available)) {
+            handle_frame(module, bytes, available, now_ms);
+        }
         return silent ? available : 0;
     }
     if (size > UNKNOWN_SIZE) {
@@ -526,6 +536,9 @@ static uint32_t query_period(const BtModule *module)
         return BT_MODULE_CONNECT_QUERY_MS;
     }
     if (state == HAL_BLUETOOTH_READY && module->status.pairing == HAL_BLUETOOTH_PAIRED) {
+        return BT_MODULE_LINK_QUERY_MS;
+    }
+    if (state == HAL_BLUETOOTH_CONNECTED && module->status_misses > 0) {
         return BT_MODULE_LINK_QUERY_MS;
     }
     return BT_MODULE_QUERY_PERIOD_MS;

@@ -320,8 +320,13 @@ static void a_next_track_at_another_rate_waits_for_the_ring_to_drain(void)
     CHECK_EQUAL(96000u, rate);
     audio_engine_restart(&engine);
     pump_until_full(0);
-    CHECK(ring_holds("lpc_24_96k_stereo", 0, 0, 5000, 24));
+    uint32_t lead = 96000u * AUDIO_ENGINE_RESTART_LEAD_MS / 1000u;
+    for (uint32_t frame = 0; frame < lead; frame++) {
+        CHECK_EQUAL(0u, ring[2 * frame]);
+    }
+    CHECK(ring_holds("lpc_24_96k_stereo", 0, lead, RING_FRAMES - lead, 24));
     CHECK_EQUAL(4u, audio_engine_status(&engine).token);
+    CHECK_EQUAL(0u, audio_engine_status(&engine).position_ms);
     CHECK_EQUAL(96000u, audio_engine_rate(&engine));
 }
 
