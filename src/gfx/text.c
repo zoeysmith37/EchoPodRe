@@ -4,6 +4,12 @@
 
 #include "core/utf8.h"
 
+enum {
+    NIBBLE_SHIFT = 4,
+    NIBBLE_MASK = 0x0F,
+    FULL_LEVEL = 15
+};
+
 static Rect glyph_area(const Glyph *glyph, Point pen)
 {
     return (Rect){pen.x + glyph->left, pen.y - glyph->top, glyph->width, glyph->height};
@@ -20,14 +26,17 @@ static void draw_glyph(Canvas *canvas, TextStyle style, const Glyph *glyph, Poin
     int stride = canvas->bounds.width;
     Color *row =
         &canvas->pixels[(visible.y - canvas->bounds.y) * stride + (visible.x - canvas->bounds.x)];
-    for (int y = visible.y; y < visible.y + visible.height; y++) {
-        Color *pixel = row;
-        for (int x = visible.x; x < visible.x + visible.width; x++) {
-            uint8_t level = font_bitmap_level(bitmap, glyph, x - area.x, y - area.y);
-            if (level > 0) {
-                *pixel = color_blend(*pixel, style.color, level);
+    int first = (visible.y - area.y) * glyph->width + (visible.x - area.x);
+    for (int y = 0; y < visible.height; y++) {
+        int index = first + y * glyph->width;
+        for (int x = 0; x < visible.width; x++, index++) {
+            uint8_t packed = bitmap[index >> 1];
+            uint8_t level = (index & 1) != 0 ? packed & NIBBLE_MASK : packed >> NIBBLE_SHIFT;
+            if (level == FULL_LEVEL) {
+                row[x] = style.color;
+            } else if (level > 0) {
+                row[x] = color_blend(row[x], style.color, level);
             }
-            pixel++;
         }
         row += stride;
     }
@@ -64,12 +73,19 @@ int text_draw_span(Canvas *canvas, TextStyle style, Point pen, TextSpan span)
 {
     const char *cursor = span.start;
     const char *end = span.start + span.byte_count;
+    Rect clip = canvas->clip;
+    bool rows_visible =
+        pen.y + style.font->descent > clip.y && pen.y - style.font->ascent < clip.y + clip.height;
     while (cursor < end) {
         const Glyph *glyph = font_find_glyph(style.font, utf8_next(&cursor));
         if (glyph == NULL) {
             continue;
         }
-        draw_glyph(canvas, style, glyph, pen);
+        bool columns_visible = pen.x + glyph->left < clip.x + clip.width &&
+                               pen.x + glyph->left + glyph->width > clip.x;
+        if (rows_visible && columns_visible) {
+            draw_glyph(canvas, style, glyph, pen);
+        }
         pen.x += glyph->advance;
     }
     return pen.x;
@@ -79,7 +95,6 @@ enum {
     SUBPIXEL_BITS = 8,
     SUBPIXEL_ONE = 1 << SUBPIXEL_BITS,
     SUBPIXEL_MASK = SUBPIXEL_ONE - 1,
-    FULL_LEVEL = 15,
     EDGE_FLOOR = 4,
     EDGE_CEILING = 11
 };

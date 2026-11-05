@@ -536,18 +536,47 @@ static uint32_t shown_position(const NowPlayingScreen *now_playing)
                                   : now_playing->status.position_ms;
 }
 
-static int time_room(const Theme *theme)
+typedef struct TimeTexts {
+    char left[TIME_CAPACITY];
+    char right[TIME_CAPACITY];
+} TimeTexts;
+
+static TimeTexts time_texts(const NowPlayingScreen *now_playing)
 {
-    return theme_is_portrait(theme) ? 0
-                                    : text_width(theme->fonts.small, "00:00") + TIMES_INLINE_GAP;
+    TimeTexts texts = {.right = "-"};
+    uint32_t position_ms = shown_position(now_playing);
+    uint32_t duration_ms = now_playing->status.duration_ms;
+    uint32_t remaining_ms = duration_ms > position_ms ? duration_ms - position_ms : 0;
+    if (showing(now_playing, NOW_PLAYING_FEEDBACK_VOLUME)) {
+        StringBuilder label = string_builder_make(texts.left, sizeof texts.left);
+        string_builder_append(&label, i18n_text(STR_MENU_VOLUME));
+        StringBuilder level = string_builder_make(texts.right, sizeof texts.right);
+        string_builder_append_unsigned(&level, now_playing->status.volume);
+        return texts;
+    }
+    format_duration(position_ms, texts.left, sizeof texts.left);
+    format_duration(remaining_ms, texts.right + 1, sizeof texts.right - 1);
+    return texts;
+}
+
+static int time_room(const Font *font, const char *text, const char *narrowest)
+{
+    int width = text_width(font, text);
+    int least = text_width(font, narrowest);
+    return (width > least ? width : least) + TIMES_INLINE_GAP;
 }
 
 static void draw_progress(const NowPlayingScreen *now_playing, Canvas *canvas)
 {
     const Theme *theme = now_playing->config.theme;
     Rect bar = line_area(theme, layout_of(now_playing).progress_top, PROGRESS_HEIGHT);
-    bar.x += time_room(theme);
-    bar.width -= 2 * time_room(theme);
+    if (!theme_is_portrait(theme)) {
+        TimeTexts texts = time_texts(now_playing);
+        int left = time_room(theme->fonts.small, texts.left, "00:00");
+        int right = time_room(theme->fonts.small, texts.right, "-00:00");
+        bar.x += left;
+        bar.width -= left + right;
+    }
     bool volume = showing(now_playing, NOW_PLAYING_FEEDBACK_VOLUME);
     int filled = volume ? now_playing_volume_width(now_playing->status.volume, bar.width)
                         : now_playing_progress_width(shown_position(now_playing),
@@ -573,23 +602,11 @@ static void draw_right_aligned(Canvas *canvas, TextStyle style, Rect area, const
 static void draw_times(const NowPlayingScreen *now_playing, Canvas *canvas)
 {
     const Theme *theme = now_playing->config.theme;
-    uint32_t position_ms = shown_position(now_playing);
-    uint32_t duration_ms = now_playing->status.duration_ms;
-    uint32_t remaining_ms = duration_ms > position_ms ? duration_ms - position_ms : 0;
-    char elapsed[TIME_CAPACITY];
-    char remaining[TIME_CAPACITY] = "-";
-    format_duration(position_ms, elapsed, sizeof elapsed);
-    format_duration(remaining_ms, remaining + 1, sizeof remaining - 1);
-    if (showing(now_playing, NOW_PLAYING_FEEDBACK_VOLUME)) {
-        StringBuilder label = string_builder_make(elapsed, sizeof elapsed);
-        string_builder_append(&label, i18n_text(STR_MENU_VOLUME));
-        StringBuilder level = string_builder_make(remaining, sizeof remaining);
-        string_builder_append_unsigned(&level, now_playing->status.volume);
-    }
+    TimeTexts texts = time_texts(now_playing);
     Rect area = line_area(theme, layout_of(now_playing).times_top, SMALL_LINE_HEIGHT);
     TextStyle style = {.font = theme->fonts.small, .color = theme->colors.text};
-    label_draw(canvas, style, (Label){.area = area, .text = elapsed});
-    draw_right_aligned(canvas, style, area, remaining);
+    label_draw(canvas, style, (Label){.area = area, .text = texts.left});
+    draw_right_aligned(canvas, style, area, texts.right);
 }
 
 static void modes_text(const PlayerStatus *status, char *buffer, size_t capacity)

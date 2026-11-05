@@ -79,6 +79,20 @@ static void a_label_is_drawn_in_its_own_cell(void)
                                   theme.colors.soft_key_text));
 }
 
+static void choosing_from_a_list_says_select(void)
+{
+    CHECK_EQUAL(STR_KEY_SELECT, SOFT_KEYS_CHOICE.keys[SOFT_KEY_PLAY].label);
+    CHECK_EQUAL(STR_KEY_BACK, SOFT_KEYS_CHOICE.keys[SOFT_KEY_BACK].label);
+}
+
+static void a_message_only_offers_back_and_now_playing(void)
+{
+    CHECK_EQUAL(STRING_COUNT, SOFT_KEYS_MESSAGE.keys[SOFT_KEY_VOLUME_DOWN].label);
+    CHECK_EQUAL(STRING_COUNT, SOFT_KEYS_MESSAGE.keys[SOFT_KEY_VOLUME_UP].label);
+    CHECK_EQUAL(STRING_COUNT, SOFT_KEYS_MESSAGE.keys[SOFT_KEY_PLAY].label);
+    CHECK_EQUAL(STR_KEY_BACK, SOFT_KEYS_MESSAGE.keys[SOFT_KEY_BACK].label);
+}
+
 int main(void)
 {
     static const TestCase cases[] = {
@@ -87,6 +101,8 @@ int main(void)
         TEST_CASE(a_rule_separates_the_keys_from_the_content),
         TEST_CASE(an_empty_key_leaves_its_cell_blank),
         TEST_CASE(a_label_is_drawn_in_its_own_cell),
+        TEST_CASE(choosing_from_a_list_says_select),
+        TEST_CASE(a_message_only_offers_back_and_now_playing),
     };
     return test_run_all(cases, TEST_CASE_COUNT(cases));
 }

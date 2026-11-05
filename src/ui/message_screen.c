@@ -88,6 +88,12 @@ static void draw(void *context, Canvas *canvas)
     }
 }
 
+static const SoftKeys *soft_keys(void *context)
+{
+    (void)context;
+    return &SOFT_KEYS_MESSAGE;
+}
+
 Screen *message_screen_init(MessageScreen *message, MessageConfig config)
 {
     *message = (MessageScreen){.config = config};
@@ -98,6 +104,7 @@ Screen *message_screen_init(MessageScreen *message, MessageConfig config)
         .handle_key = handle_key,
         .update = update,
         .draw = draw,
+        .soft_keys = soft_keys,
     };
     return &message->screen;
 }

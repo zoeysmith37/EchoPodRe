@@ -63,6 +63,12 @@ static void draw(void *context, Canvas *canvas)
     list_view_draw(&choice->list, canvas, theme_content_area(theme), choice->now_ms);
 }
 
+static const SoftKeys *soft_keys(void *context)
+{
+    (void)context;
+    return &SOFT_KEYS_CHOICE;
+}
+
 Screen *choice_screen_init(ChoiceScreen *choice, ChoiceConfig config)
 {
     choice->config = config;
@@ -78,6 +84,7 @@ Screen *choice_screen_init(ChoiceScreen *choice, ChoiceConfig config)
         .handle_key = handle_key,
         .update = update,
         .draw = draw,
+        .soft_keys = soft_keys,
     };
     return &choice->screen;
 }

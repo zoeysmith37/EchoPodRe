@@ -144,10 +144,16 @@ void icon_draw_menu(Canvas *canvas, int icon, int left, int top, Color color)
     }
     const uint16_t *rows = MENU_ICON_ROWS[icon - 1];
     for (int row = 0; row < MENU_ICON_SIZE; row++) {
-        for (int column = 0; column < MENU_ICON_SIZE; column++) {
-            if ((rows[row] >> (MENU_ICON_SIZE - 1 - column)) & 1u) {
-                canvas_fill_rect(canvas, (Rect){left + column, top + row, 1, 1}, color);
+        int column = 0;
+        while (column < MENU_ICON_SIZE) {
+            int start = column;
+            while (column < MENU_ICON_SIZE && ((rows[row] >> (MENU_ICON_SIZE - 1 - column)) & 1u)) {
+                column++;
             }
+            if (column > start) {
+                canvas_fill_rect(canvas, (Rect){left + start, top + row, column - start, 1}, color);
+            }
+            column++;
         }
     }
 }

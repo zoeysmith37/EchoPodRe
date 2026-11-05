@@ -8,11 +8,16 @@
 enum {
     LEVELS_PER_BYTE = 2,
     HIGH_NIBBLE_SHIFT = 4,
-    NIBBLE_MASK = 0x0F
+    NIBBLE_MASK = 0x0F,
+    FIRST_PRINTABLE = 0x20
 };
 
 static const Glyph *search(const Font *font, uint32_t codepoint)
 {
+    uint32_t direct = codepoint - FIRST_PRINTABLE;
+    if (direct < font->glyph_count && font->glyphs[direct].codepoint == codepoint) {
+        return &font->glyphs[direct];
+    }
     int low = 0;
     int high = (int)font->glyph_count - 1;
     while (low <= high) {

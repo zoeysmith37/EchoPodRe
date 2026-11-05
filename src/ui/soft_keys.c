@@ -19,6 +19,22 @@ const SoftKeys SOFT_KEYS_LIST = {{
     [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
 }};
 
+const SoftKeys SOFT_KEYS_CHOICE = {{
+    [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_UP, STRING_COUNT},
+    [SOFT_KEY_VOLUME_UP] = {STR_KEY_DOWN, STRING_COUNT},
+    [SOFT_KEY_PLAY] = {STR_KEY_SELECT, STRING_COUNT},
+    [SOFT_KEY_MENU] = {STR_KEY_PLAYING, STRING_COUNT},
+    [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
+}};
+
+const SoftKeys SOFT_KEYS_MESSAGE = {{
+    [SOFT_KEY_VOLUME_DOWN] = {STRING_COUNT, STRING_COUNT},
+    [SOFT_KEY_VOLUME_UP] = {STRING_COUNT, STRING_COUNT},
+    [SOFT_KEY_PLAY] = {STRING_COUNT, STRING_COUNT},
+    [SOFT_KEY_MENU] = {STR_KEY_PLAYING, STRING_COUNT},
+    [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
+}};
+
 static void draw_centered(Canvas *canvas, TextStyle style, Rect cell, int baseline, StringId id)
 {
     const char *text = i18n_text(id);
