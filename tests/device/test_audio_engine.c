@@ -203,6 +203,31 @@ static void playing_fills_the_ring_with_the_track(void)
     CHECK_EQUAL(0u, status.position_ms);
 }
 
+static uint32_t split_extra[RING_WORDS / 2];
+static uint32_t whole[RING_WORDS];
+
+static void a_ring_in_two_parts_holds_the_same_audio(void)
+{
+    start_engine();
+    CHECK(audio_engine_play(&engine, "lpc_16_44k_stereo", 0, 7));
+    pump_until_full(0);
+    memcpy(whole, ring, sizeof whole);
+    memset(ring, 0, sizeof ring);
+    flac_source_init(&source,
+                     (FlacFileOpener){.open = open_file, .close = close_file, .context = NULL},
+                     &decoder);
+    audio_engine_init(&engine, (AudioEngineConfig){.source = flac_source_interface(&source),
+                                                   .ring = ring,
+                                                   .ring_words = RING_WORDS / 2,
+                                                   .extra = split_extra,
+                                                   .extra_words = RING_WORDS / 2});
+    audio_engine_set_volume(&engine, FULL_VOLUME);
+    CHECK(audio_engine_play(&engine, "lpc_16_44k_stereo", 0, 7));
+    pump_until_full(0);
+    CHECK(memcmp(whole, ring, sizeof whole / 2) == 0);
+    CHECK(memcmp(whole + RING_WORDS / 2, split_extra, sizeof split_extra) == 0);
+}
+
 static void use_a_cut_at_one_kilohertz(void)
 {
     EqualizerCurve curve = {.band_count = 1};
@@ -613,6 +638,7 @@ int main(void)
         TEST_CASE(the_dma_overtaking_the_decoder_counts_an_underrun),
         TEST_CASE(every_decoded_frame_is_counted),
         TEST_CASE(playing_fills_the_ring_with_the_track),
+        TEST_CASE(a_ring_in_two_parts_holds_the_same_audio),
         TEST_CASE(the_equalizer_shapes_what_the_main_core_decodes),
         TEST_CASE(frames_core_1_already_equalized_pass_straight_through),
         TEST_CASE(the_position_follows_what_the_dma_consumed),
