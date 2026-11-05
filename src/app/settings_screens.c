@@ -34,6 +34,9 @@ static const char *const BRIGHTNESS_OPTIONS[BRIGHTNESS_LEVEL_COUNT] = {"1", "2",
                                                                        "6", "7", "8", "9", "10"};
 static const StringId ORIENTATION_OPTIONS[ORIENTATION_COUNT] = {
     STR_SETTINGS_LANDSCAPE, STR_SETTINGS_PORTRAIT, STR_SETTINGS_PORTRAIT_FLIPPED};
+static const StringId ACCENT_OPTIONS[ACCENT_COUNT] = {STR_ACCENT_BLUE,   STR_ACCENT_RED,
+                                                      STR_ACCENT_ORANGE, STR_ACCENT_GREEN,
+                                                      STR_ACCENT_PURPLE, STR_ACCENT_PINK};
 static const StringId GAIN_OPTIONS[GAIN_LEVEL_COUNT] = {STR_SETTINGS_LOW, STR_SETTINGS_HIGH};
 static const char *const FILTER_OPTIONS[DAC_FILTER_COUNT] = {"1", "2", "3", "4", "5"};
 static const char *const BALANCE_OPTIONS[SETTINGS_BALANCE_STEPS] = {
@@ -175,6 +178,17 @@ static void choose_orientation(void *context, int index)
     save(context);
 }
 
+static int current_accent(const void *context)
+{
+    return (int)settings_of(context)->accent;
+}
+
+static void choose_accent(void *context, int index)
+{
+    editable_settings(context)->accent = (uint8_t)index;
+    save(context);
+}
+
 static int current_gain(const void *context)
 {
     return (int)settings_of(context)->gain;
@@ -282,6 +296,7 @@ static const SettingChoice CHOICES[SETTINGS_CHOICE_COUNT] = {
      choose_brightness, NULL},
     {STR_SETTINGS_ORIENTATION, ORIENTATION_OPTIONS, NULL, ORIENTATION_COUNT, current_orientation,
      choose_orientation, NULL},
+    {STR_SETTINGS_ACCENT, ACCENT_OPTIONS, NULL, ACCENT_COUNT, current_accent, choose_accent, NULL},
     {STR_SETTINGS_GAIN, GAIN_OPTIONS, NULL, GAIN_LEVEL_COUNT, current_gain, choose_gain, NULL},
     {STR_SETTINGS_FILTER, NULL, FILTER_OPTIONS, DAC_FILTER_COUNT, current_filter, choose_filter,
      NULL},

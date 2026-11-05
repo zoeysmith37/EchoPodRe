@@ -15,6 +15,8 @@ enum {
     FULL_PERCENT = 100
 };
 
+static const char WIDEST_PERCENT[] = "100%";
+
 static int icon_top(const Theme *theme)
 {
     int band = theme->metrics.status_height > 0 ? theme->metrics.status_height
@@ -27,18 +29,36 @@ static int nub_width(int size)
     return size / NUB_DIVISOR > 0 ? size / NUB_DIVISOR : 1;
 }
 
-Rect status_bar_playback_area(const Theme *theme)
+static int percent_gap(const Theme *theme)
 {
-    int size = theme->metrics.status_icon_size;
-    return (Rect){theme->metrics.padding, icon_top(theme), size, size};
+    return theme->metrics.padding / 2 > 0 ? theme->metrics.padding / 2 : 1;
+}
+
+static int bluetooth_width(const Theme *theme)
+{
+    int width = theme->metrics.status_icon_size * BLUETOOTH_WIDTH_TENTHS / TENTHS;
+    return width > 0 ? width : 1;
+}
+
+static int cluster_left(const Theme *theme)
+{
+    Rect bolt = status_bar_bolt_area(theme);
+    return bolt.x - percent_gap(theme) - text_width(theme->fonts.small, WIDEST_PERCENT) -
+           theme->metrics.padding;
 }
 
 Rect status_bar_bluetooth_area(const Theme *theme)
 {
-    Rect playback = status_bar_playback_area(theme);
-    int width = playback.width * BLUETOOTH_WIDTH_TENTHS / TENTHS;
-    return (Rect){playback.x + playback.width + theme->metrics.padding / 2, playback.y,
-                  width > 0 ? width : 1, playback.height};
+    int size = theme->metrics.status_icon_size;
+    int width = bluetooth_width(theme);
+    return (Rect){cluster_left(theme) - width, icon_top(theme), width, size};
+}
+
+Rect status_bar_playback_area(const Theme *theme)
+{
+    int size = theme->metrics.status_icon_size;
+    Rect bluetooth = status_bar_bluetooth_area(theme);
+    return (Rect){bluetooth.x - percent_gap(theme) - size, icon_top(theme), size, size};
 }
 
 Rect status_bar_battery_area(const Theme *theme)
@@ -61,11 +81,6 @@ void status_bar_percent_text(uint8_t percent, char *text, size_t capacity)
     StringBuilder builder = string_builder_make(text, capacity);
     string_builder_append_unsigned(&builder, percent < FULL_PERCENT ? percent : FULL_PERCENT);
     string_builder_append_char(&builder, '%');
-}
-
-static int percent_gap(const Theme *theme)
-{
-    return theme->metrics.padding / 2 > 0 ? theme->metrics.padding / 2 : 1;
 }
 
 Rect status_bar_bolt_area(const Theme *theme)

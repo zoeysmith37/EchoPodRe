@@ -13,22 +13,25 @@
 #include "ui/marquee.h"
 
 enum {
-    COVER_TOP = 30,
-    COVER_GAP = 12,
-    TITLE_TOP = 28,
-    ARTIST_TOP = 50,
-    ALBUM_TOP = 70,
-    TEXT_LINE_HEIGHT = 22,
-    FORMAT_TOP = 97,
-    DETAIL_TOP = 116,
-    MODES_TOP = 131,
+    COVER_TOP = 26,
+    COVER_SIDE = 88,
+    COVER_GAP = 10,
+    TITLE_TOP = 24,
+    ARTIST_TOP = 44,
+    ALBUM_TOP = 62,
+    TEXT_LINE_HEIGHT = 20,
+    FORMAT_TOP = 98,
+    DETAIL_TOP = 80,
+    MODES_TOP = 80,
     SMALL_LINE_HEIGHT = 16,
     CODEC_PADDING = 4,
     CODEC_GAP = 7,
-    OUTLINE = 1,
-    PROGRESS_TOP = 148,
+    PROGRESS_TOP = 128,
     PROGRESS_HEIGHT = 3,
-    TIMES_TOP = 153,
+    TIMES_TOP = 121,
+    TIMES_INLINE_GAP = 6,
+    MARKER_WIDTH = 2,
+    MARKER_OVERHANG = 2,
     TIME_CAPACITY = 16,
     BADGE_SIZE = 40,
     BADGE_ICON_SIZE = 18,
@@ -40,12 +43,13 @@ enum {
     PORTRAIT_FORMAT_GAP = 4,
     PORTRAIT_BOTTOM_MARGIN = 2,
     PORTRAIT_PROGRESS_GAP = 3,
-    TIMES_GAP = TIMES_TOP - PROGRESS_TOP - PROGRESS_HEIGHT
+    PORTRAIT_TIMES_GAP = 2
 };
 
 typedef struct Layout {
     int cover_left;
     int cover_top;
+    int cover_size;
     int title_top;
     int format_top;
     int detail_top;
@@ -410,8 +414,17 @@ static Layout layout_of(const NowPlayingScreen *now_playing)
     const Theme *theme = now_playing->config.theme;
     if (!theme_is_portrait(theme)) {
         return (Layout){
-            theme->metrics.padding, COVER_TOP, TITLE_TOP, FORMAT_TOP, DETAIL_TOP, MODES_TOP,
-            PROGRESS_TOP,           TIMES_TOP, false};
+            .cover_left = theme->metrics.screen_width - theme->metrics.padding - COVER_SIDE,
+            .cover_top = COVER_TOP,
+            .cover_size = COVER_SIDE,
+            .title_top = TITLE_TOP,
+            .format_top = FORMAT_TOP,
+            .detail_top = DETAIL_TOP,
+            .modes_top = MODES_TOP,
+            .progress_top = PROGRESS_TOP,
+            .times_top = TIMES_TOP,
+            .centered = false,
+        };
     }
     Image ignored;
     int cover_top = theme->metrics.header_height + PORTRAIT_COVER_GAP;
@@ -420,11 +433,12 @@ static Layout layout_of(const NowPlayingScreen *now_playing)
         title_top = cover_top + (COVER_FULL_SIZE + PORTRAIT_TEXT_GAP) / 2;
     }
     int times_top = theme->metrics.screen_height - SMALL_LINE_HEIGHT - PORTRAIT_BOTTOM_MARGIN;
-    int progress_top = times_top - TIMES_GAP - PROGRESS_HEIGHT;
+    int progress_top = times_top - PORTRAIT_TIMES_GAP - PROGRESS_HEIGHT;
     int modes_top = progress_top - PORTRAIT_PROGRESS_GAP - SMALL_LINE_HEIGHT;
     return (Layout){
         .cover_left = (theme->metrics.screen_width - COVER_FULL_SIZE) / 2,
         .cover_top = cover_top,
+        .cover_size = COVER_FULL_SIZE,
         .title_top = title_top,
         .format_top = title_top + 3 * TEXT_LINE_HEIGHT + PORTRAIT_FORMAT_GAP,
         .detail_top = modes_top - SMALL_LINE_HEIGHT,
@@ -435,14 +449,15 @@ static Layout layout_of(const NowPlayingScreen *now_playing)
     };
 }
 
-static int text_left(const NowPlayingScreen *now_playing)
+static int text_right(const NowPlayingScreen *now_playing)
 {
     Image ignored;
-    int padding = now_playing->config.theme->metrics.padding;
-    if (theme_is_portrait(now_playing->config.theme) || !current_cover(now_playing, &ignored)) {
-        return padding;
+    const Theme *theme = now_playing->config.theme;
+    int right = theme->metrics.screen_width - theme->metrics.padding;
+    if (theme_is_portrait(theme) || !current_cover(now_playing, &ignored)) {
+        return right;
     }
-    return padding + COVER_FULL_SIZE + COVER_GAP;
+    return right - COVER_SIDE - COVER_GAP;
 }
 
 static Label centered_if(bool centered, const Font *font, Label label)
@@ -458,8 +473,8 @@ static Label centered_if(bool centered, const Font *font, Label label)
 static Rect column_area(const NowPlayingScreen *now_playing, int top, int height)
 {
     const Theme *theme = now_playing->config.theme;
-    int left = text_left(now_playing);
-    return (Rect){left, top, theme->metrics.screen_width - left - theme->metrics.padding, height};
+    int left = theme->metrics.padding;
+    return (Rect){left, top, text_right(now_playing) - left, height};
 }
 
 static void draw_cover(const NowPlayingScreen *now_playing, Canvas *canvas)
@@ -469,9 +484,10 @@ static void draw_cover(const NowPlayingScreen *now_playing, Canvas *canvas)
         return;
     }
     Layout layout = layout_of(now_playing);
-    image_draw_quad(canvas, cover,
-                    (Quad){layout.cover_left, COVER_FULL_SIZE, layout.cover_top, COVER_FULL_SIZE,
-                           layout.cover_top, COVER_FULL_SIZE});
+    int size = layout.cover_size;
+    image_draw_quad(
+        canvas, cover,
+        (Quad){layout.cover_left, size, layout.cover_top, size, layout.cover_top, size});
 }
 
 static Rect line_area(const Theme *theme, int top, int height)
@@ -499,7 +515,7 @@ static void draw_track_text(const NowPlayingScreen *now_playing, Canvas *canvas)
     const Theme *theme = now_playing->config.theme;
     TextStyle title = {.font = theme->fonts.title, .color = theme->colors.text};
     TextStyle artist = {.font = theme->fonts.body, .color = theme->colors.text_secondary};
-    TextStyle album = {.font = theme->fonts.body, .color = theme->colors.text_tertiary};
+    TextStyle album = {.font = theme->fonts.body, .color = theme->colors.text_secondary};
     int top = layout_of(now_playing).title_top;
     draw_text_line(now_playing, canvas,
                    (Label){column_area(now_playing, top, TEXT_LINE_HEIGHT), now_playing->title},
@@ -520,18 +536,31 @@ static uint32_t shown_position(const NowPlayingScreen *now_playing)
                                   : now_playing->status.position_ms;
 }
 
+static int time_room(const Theme *theme)
+{
+    return theme_is_portrait(theme) ? 0
+                                    : text_width(theme->fonts.small, "00:00") + TIMES_INLINE_GAP;
+}
+
 static void draw_progress(const NowPlayingScreen *now_playing, Canvas *canvas)
 {
     const Theme *theme = now_playing->config.theme;
     Rect bar = line_area(theme, layout_of(now_playing).progress_top, PROGRESS_HEIGHT);
+    bar.x += time_room(theme);
+    bar.width -= 2 * time_room(theme);
     bool volume = showing(now_playing, NOW_PLAYING_FEEDBACK_VOLUME);
     int filled = volume ? now_playing_volume_width(now_playing->status.volume, bar.width)
                         : now_playing_progress_width(shown_position(now_playing),
                                                      now_playing->status.duration_ms, bar.width);
-    Color fill =
-        now_playing->scrubbing || volume ? theme->colors.selection_background : theme->colors.text;
-    canvas_fill_rect(canvas, bar, theme->colors.divider);
-    canvas_fill_rect(canvas, (Rect){bar.x, bar.y, filled, bar.height}, fill);
+    canvas_fill_rect(canvas, bar, theme->colors.text_tertiary);
+    canvas_fill_rect(canvas, (Rect){bar.x, bar.y, filled, bar.height},
+                     theme->colors.selection_background);
+    if (!volume) {
+        canvas_fill_rect(canvas,
+                         (Rect){bar.x + filled - MARKER_WIDTH / 2, bar.y - MARKER_OVERHANG,
+                                MARKER_WIDTH, bar.height + 2 * MARKER_OVERHANG},
+                         theme->colors.text);
+    }
 }
 
 static void draw_right_aligned(Canvas *canvas, TextStyle style, Rect area, const char *text)
@@ -558,7 +587,7 @@ static void draw_times(const NowPlayingScreen *now_playing, Canvas *canvas)
         string_builder_append_unsigned(&level, now_playing->status.volume);
     }
     Rect area = line_area(theme, layout_of(now_playing).times_top, SMALL_LINE_HEIGHT);
-    TextStyle style = {.font = theme->fonts.small, .color = theme->colors.text_secondary};
+    TextStyle style = {.font = theme->fonts.small, .color = theme->colors.text};
     label_draw(canvas, style, (Label){.area = area, .text = elapsed});
     draw_right_aligned(canvas, style, area, remaining);
 }
@@ -575,16 +604,6 @@ static void modes_text(const PlayerStatus *status, char *buffer, size_t capacity
     if (status->repeat != REPEAT_OFF) {
         string_builder_append(&builder, i18n_text(REPEAT_TEXT[status->repeat - 1]));
     }
-}
-
-static void draw_outline(Canvas *canvas, Rect area, Color color)
-{
-    canvas_fill_rect(canvas, (Rect){area.x, area.y, area.width, OUTLINE}, color);
-    canvas_fill_rect(canvas, (Rect){area.x, area.y + area.height - OUTLINE, area.width, OUTLINE},
-                     color);
-    canvas_fill_rect(canvas, (Rect){area.x, area.y, OUTLINE, area.height}, color);
-    canvas_fill_rect(canvas, (Rect){area.x + area.width - OUTLINE, area.y, OUTLINE, area.height},
-                     color);
 }
 
 static void draw_format(const NowPlayingScreen *now_playing, Canvas *canvas)
@@ -606,9 +625,10 @@ static void draw_format(const NowPlayingScreen *now_playing, Canvas *canvas)
         row.width = total;
     }
     Rect badge = {row.x, row.y, codec_width, row.height};
-    draw_outline(canvas, badge, theme->colors.text_secondary);
+    canvas_fill_rect(canvas, badge, theme->colors.text_secondary);
     Rect codec_text = label_centered_area(style.font, badge, codec);
-    label_draw(canvas, style, (Label){.area = codec_text, .text = codec});
+    TextStyle badge_style = {.font = style.font, .color = theme->colors.background};
+    label_draw(canvas, badge_style, (Label){.area = codec_text, .text = codec});
     int stream_left = badge.x + badge.width + CODEC_GAP;
     Rect stream_area = {stream_left, row.y, row.x + row.width - stream_left, row.height};
     label_draw(canvas, style, (Label){.area = stream_area, .text = stream});
@@ -617,7 +637,7 @@ static void draw_format(const NowPlayingScreen *now_playing, Canvas *canvas)
 static void draw_details(const NowPlayingScreen *now_playing, Canvas *canvas)
 {
     const Theme *theme = now_playing->config.theme;
-    TextStyle style = {.font = theme->fonts.small, .color = theme->colors.text_tertiary};
+    TextStyle style = {.font = theme->fonts.small, .color = theme->colors.text_secondary};
     Layout layout = layout_of(now_playing);
     char detail[STATUS_CAPACITY];
     now_playing_detail_text(&now_playing->status, detail, sizeof detail);
@@ -631,10 +651,13 @@ static void draw_details(const NowPlayingScreen *now_playing, Canvas *canvas)
         StringBuilder seeking = string_builder_make(modes, sizeof modes);
         string_builder_append(&seeking, i18n_text(STR_MENU_SEEKING_HINT));
     }
-    label_draw(
-        canvas, style,
-        centered_if(layout.centered, style.font,
-                    (Label){column_area(now_playing, layout.modes_top, SMALL_LINE_HEIGHT), modes}));
+    Rect modes_area = column_area(now_playing, layout.modes_top, SMALL_LINE_HEIGHT);
+    if (layout.centered) {
+        label_draw(canvas, style, centered_if(true, style.font, (Label){modes_area, modes}));
+    } else {
+        style.color = theme->colors.value;
+        draw_right_aligned(canvas, style, modes_area, modes);
+    }
 }
 
 static void draw_badge_icon(Canvas *canvas, NowPlayingFeedback feedback, Rect area, Color color)
@@ -667,8 +690,8 @@ static void draw_badge(const NowPlayingScreen *now_playing, Canvas *canvas)
     }
     const Theme *theme = now_playing->config.theme;
     Layout layout = layout_of(now_playing);
-    int center_x = layout.cover_left + COVER_FULL_SIZE / 2;
-    int center_y = layout.cover_top + COVER_FULL_SIZE / 2;
+    int center_x = layout.cover_left + layout.cover_size / 2;
+    int center_y = layout.cover_top + layout.cover_size / 2;
     Rect badge = {center_x - BADGE_SIZE / 2, center_y - BADGE_SIZE / 2, BADGE_SIZE, BADGE_SIZE};
     Rect icon = {center_x - BADGE_ICON_SIZE / 2, center_y - BADGE_ICON_SIZE / 2, BADGE_ICON_SIZE,
                  BADGE_ICON_SIZE};
@@ -704,6 +727,39 @@ static void draw(void *context, Canvas *canvas)
     draw_times(now_playing, canvas);
 }
 
+static const SoftKeys PLAYING_KEYS = {{
+    [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_VOLUME_DOWN, STR_KEY_HOLD_PREVIOUS},
+    [SOFT_KEY_VOLUME_UP] = {STR_KEY_VOLUME_UP, STR_KEY_HOLD_NEXT},
+    [SOFT_KEY_PLAY] = {STR_KEY_PAUSE, STR_KEY_HOLD_SEEK},
+    [SOFT_KEY_MENU] = {STR_KEY_UP_NEXT, STR_KEY_HOLD_EQUALIZER},
+    [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
+}};
+
+static const SoftKeys PAUSED_KEYS = {{
+    [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_VOLUME_DOWN, STR_KEY_HOLD_PREVIOUS},
+    [SOFT_KEY_VOLUME_UP] = {STR_KEY_VOLUME_UP, STR_KEY_HOLD_NEXT},
+    [SOFT_KEY_PLAY] = {STR_KEY_PLAY, STR_KEY_HOLD_SEEK},
+    [SOFT_KEY_MENU] = {STR_KEY_UP_NEXT, STR_KEY_HOLD_EQUALIZER},
+    [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
+}};
+
+static const SoftKeys SEEKING_KEYS = {{
+    [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_SEEK_BACK, STR_KEY_HOLD_FAST},
+    [SOFT_KEY_VOLUME_UP] = {STR_KEY_SEEK_FORWARD, STR_KEY_HOLD_FAST},
+    [SOFT_KEY_PLAY] = {STR_KEY_JUMP, STRING_COUNT},
+    [SOFT_KEY_MENU] = {STRING_COUNT, STRING_COUNT},
+    [SOFT_KEY_BACK] = {STR_KEY_CANCEL, STR_KEY_HOLD_HOME},
+}};
+
+static const SoftKeys *soft_keys(void *context)
+{
+    const NowPlayingScreen *now_playing = context;
+    if (now_playing->scrubbing) {
+        return &SEEKING_KEYS;
+    }
+    return now_playing->status.state == PLAYER_PLAYING ? &PLAYING_KEYS : &PAUSED_KEYS;
+}
+
 Screen *now_playing_screen_init(NowPlayingScreen *now_playing, NowPlayingConfig config)
 {
     now_playing->config = config;
@@ -721,6 +777,7 @@ Screen *now_playing_screen_init(NowPlayingScreen *now_playing, NowPlayingConfig 
         .handle_key = handle_key,
         .update = update,
         .draw = draw,
+        .soft_keys = soft_keys,
     };
     return &now_playing->screen;
 }

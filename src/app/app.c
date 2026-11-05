@@ -83,6 +83,8 @@ typedef struct AppState {
     bool rocker_swapped[KEY_COUNT];
     Theme theme;
     Orientation shown_orientation;
+    uint32_t first_lit_ms;
+    uint8_t shown_accent;
     FrameStats frame_stats;
     FrameStats update_stats;
     FrameStats draw_stats;
@@ -175,12 +177,18 @@ static void apply_orientation(void)
     Orientation orientation = app.settings.settings.orientation;
     app.shown_orientation = orientation;
     app.theme = default_theme_for(orientation != ORIENTATION_LANDSCAPE);
+    app.shown_accent = app.settings.settings.accent;
+    default_theme_apply_accent(&app.theme, app.shown_accent);
     hal_display_set_rotation(rotation_for(orientation));
     frame_diff_init(&app.frame_diff, row_hashes, app.theme.metrics.screen_height);
 }
 
 static void follow_orientation(void)
 {
+    if (app.settings.settings.accent != app.shown_accent) {
+        app.shown_accent = app.settings.settings.accent;
+        default_theme_apply_accent(&app.theme, app.shown_accent);
+    }
     if (app.settings.settings.orientation != app.shown_orientation) {
         apply_orientation();
     }
@@ -230,6 +238,9 @@ static void light_after_first_frame(void)
     if (app.light_after_frame) {
         app.light_after_frame = false;
         hal_display_set_power(true);
+        if (app.first_lit_ms == 0) {
+            app.first_lit_ms = hal_clock_milliseconds();
+        }
     }
 }
 
@@ -547,6 +558,17 @@ static void draw_slide(Canvas *canvas, Screen *arriving)
     }
 }
 
+static void draw_soft_keys(Canvas *canvas, Screen *screen)
+{
+    SoftKeys keys =
+        screen->soft_keys != NULL ? *screen->soft_keys(screen->context) : SOFT_KEYS_LIST;
+    if (keys.keys[SOFT_KEY_MENU].label == STR_KEY_PLAYING &&
+        !player_status(&app.player).has_track) {
+        keys.keys[SOFT_KEY_MENU].label = STRING_COUNT;
+    }
+    soft_keys_draw(canvas, current_theme(), &keys);
+}
+
 static void draw_frame(void *context, Canvas *canvas)
 {
     const AppState *state = context;
@@ -561,6 +583,7 @@ static void draw_frame(void *context, Canvas *canvas)
     }
     if (!screen->full_screen) {
         status_bar_draw(canvas, current_theme(), state->status_bar);
+        draw_soft_keys(canvas, screen);
     }
     toast_draw(&state->toast, canvas, current_theme());
     if (state->options.show_frame_time) {
@@ -1013,6 +1036,11 @@ void app_show_notice(const char *title, const char *message)
     }
     render((FrameDrawer){.draw = draw_notice, .context = screen}, false);
     light_after_first_frame();
+}
+
+uint32_t app_start_time_ms(void)
+{
+    return app.first_lit_ms;
 }
 
 void app_show_splash(void)

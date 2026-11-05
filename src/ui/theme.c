@@ -9,7 +9,14 @@ Rect theme_content_area(const Theme *theme)
 {
     const ThemeMetrics *metrics = &theme->metrics;
     return (Rect){0, metrics->header_height, metrics->screen_width,
-                  metrics->screen_height - metrics->header_height};
+                  metrics->screen_height - metrics->header_height - metrics->footer_height};
+}
+
+Rect theme_footer_area(const Theme *theme)
+{
+    const ThemeMetrics *metrics = &theme->metrics;
+    return (Rect){0, metrics->screen_height - metrics->footer_height, metrics->screen_width,
+                  metrics->footer_height};
 }
 
 int theme_visible_rows(const Theme *theme)

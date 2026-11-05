@@ -119,6 +119,7 @@ void diagnostics_menu_build(AppScreens *screens, AppOptions *options, const Them
                                            test_pattern_screen_init(&screens->test_pattern));
     items[count++] = action_item(STR_DIAG_FRAME_TIME, toggle_frame_time, options, frame_time_value);
     items[count++] = value_item(STR_DIAG_FIRMWARE, diagnostics_row_firmware);
+    items[count++] = value_item(STR_DIAG_START_TIME, diagnostics_row_start_time);
     items[count++] = action_item(STR_DIAG_CPU_CLOCK, cycle_clock, &screens->clock, clock_value);
     items[count++] = action_item(STR_DIAG_CORE1, run_core1_test, &screens->core1, core1_value);
     items[count++] = value_item(STR_DIAG_BATTERY, diagnostics_row_battery);

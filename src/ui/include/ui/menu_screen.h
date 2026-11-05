@@ -15,6 +15,7 @@ typedef struct MenuItem {
     bool opens;
     bool (*shown)(const void *context);
     const void *shown_context;
+    int icon;
 } MenuItem;
 
 typedef struct MenuPanel {

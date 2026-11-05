@@ -1,5 +1,7 @@
 #include "diagnostics_rows.h"
 
+#include "app/app.h"
+#include "core/string_builder.h"
 #include "diagnostics_values.h"
 #include "hal/audio.h"
 #include "hal/power.h"
@@ -74,4 +76,20 @@ const char *diagnostics_row_usb_last(const void *context)
     (void)context;
     diagnostics_usb_last_text(hal_system_usb_last(), usb_last_text, sizeof usb_last_text);
     return usb_last_text;
+}
+
+static char start_time_text[DIAGNOSTICS_VALUE_CAPACITY];
+
+const char *diagnostics_row_start_time(const void *context)
+{
+    (void)context;
+    StringBuilder text = string_builder_make(start_time_text, sizeof start_time_text);
+    uint32_t started_ms = app_start_time_ms();
+    if (started_ms == 0) {
+        string_builder_append(&text, "-");
+    } else {
+        string_builder_append_unsigned(&text, started_ms);
+        string_builder_append(&text, " ms");
+    }
+    return start_time_text;
 }

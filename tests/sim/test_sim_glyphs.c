@@ -7,7 +7,7 @@
 
 static const Font *const ALL_FONTS[] = {
     &FONT_INTER_REGULAR_12,
-    &FONT_INTER_REGULAR_16,
+    &FONT_INTER_REGULAR_14,
     &FONT_INTER_SEMIBOLD_16,
 };
 
@@ -33,7 +33,7 @@ static void every_accented_letter_comes_from_a_pack(void)
 
 static void each_font_has_its_own_accents(void)
 {
-    const Glyph *regular = font_find_glyph(&FONT_INTER_REGULAR_16, 0xE9);
+    const Glyph *regular = font_find_glyph(&FONT_INTER_REGULAR_14, 0xE9);
     int regular_advance = regular != NULL ? regular->advance : -1;
     int regular_width = regular != NULL ? regular->width : -1;
     const Glyph *small = font_find_glyph(&FONT_INTER_REGULAR_12, 0xE9);

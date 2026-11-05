@@ -22,6 +22,9 @@ typedef struct ThemeColors {
     Color danger;
     Color success;
     Color chevron;
+    Color value;
+    Color soft_key_text;
+    Color soft_key_hint;
 } ThemeColors;
 
 typedef struct ThemeFonts {
@@ -42,6 +45,7 @@ typedef struct ThemeMetrics {
     int detail_gap;
     int status_icon_size;
     int status_height;
+    int footer_height;
 } ThemeMetrics;
 
 typedef struct Theme {
@@ -53,6 +57,7 @@ typedef struct Theme {
 
 Rect theme_header_area(const Theme *theme);
 Rect theme_content_area(const Theme *theme);
+Rect theme_footer_area(const Theme *theme);
 int theme_visible_rows(const Theme *theme);
 bool theme_is_portrait(const Theme *theme);
 Rect theme_title_area(const Theme *theme);

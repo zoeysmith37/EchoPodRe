@@ -39,10 +39,11 @@ enum {
     SETTINGS_TIMEOUT_INDEX = 6,
     SETTINGS_BRIGHTNESS_INDEX = 7,
     SETTINGS_ORIENTATION_INDEX = 8,
-    SETTINGS_GAIN_INDEX = 9,
-    SETTINGS_START_INDEX = 13,
-    SETTINGS_RESCAN_INDEX = 14,
-    SETTINGS_LANGUAGE_INDEX = 16,
+    SETTINGS_ACCENT_INDEX = 9,
+    SETTINGS_GAIN_INDEX = 10,
+    SETTINGS_START_INDEX = 14,
+    SETTINGS_RESCAN_INDEX = 15,
+    SETTINGS_LANGUAGE_INDEX = 17,
     MUSIC_COVER_FLOW_INDEX = 0,
     MUSIC_PLAYLISTS_INDEX = 7,
     COVER_CENTER_X = 160,
@@ -55,10 +56,10 @@ enum {
     SHORT_TIMEOUT_MS = 10000,
     IDLE_MS = 20000,
     DIAGNOSTICS_KEY_TEST_INDEX = 0,
-    DIAGNOSTICS_CPU_CLOCK_INDEX = 3,
-    DIAGNOSTICS_CORE1_INDEX = 4,
-    DIAGNOSTICS_POWER_TAPS_INDEX = 11,
-    DIAGNOSTICS_ACCEL_INDEX = 14,
+    DIAGNOSTICS_CPU_CLOCK_INDEX = 4,
+    DIAGNOSTICS_CORE1_INDEX = 5,
+    DIAGNOSTICS_POWER_TAPS_INDEX = 12,
+    DIAGNOSTICS_ACCEL_INDEX = 15,
     FIFTEEN_MINUTES_MS = 15 * 60 * 1000,
     GOODBYE_MS = 1000,
     SPLASH_FADE_MS = 300,
@@ -255,9 +256,9 @@ static void the_frame_overlay_splits_the_frame_time(void)
 static void the_frame_overlay_splits_the_drawing(void)
 {
     char text[FRAME_OVERLAY_TEXT_CAPACITY];
-    uint32_t parts[DRAW_PART_COUNT] = {[DRAW_PART_COVERS] = 9400, [DRAW_PART_REFLECTIONS] = 3100,
-                                       [DRAW_PART_TEXT] = 2000,   [DRAW_PART_BACKDROP] = 600,
-                                       [DRAW_PART_HASH] = 1500,   [DRAW_PART_AUDIO] = 0};
+    uint32_t parts[DRAW_PART_COUNT] = {
+        [DRAW_PART_COVERS] = 9400,  [DRAW_PART_REFLECTIONS] = 3100, [DRAW_PART_TEXT] = 2000,
+        [DRAW_PART_BACKDROP] = 600, [DRAW_PART_HASH] = 1500,        [DRAW_PART_AUDIO] = 0};
     frame_overlay_format_parts(parts, text, sizeof text);
     CHECK(strcmp("c9 r3 t2 b1 h2 a0", text) == 0);
 }
@@ -320,7 +321,7 @@ static bool columns_have_ink(int row, int first, int last)
 static bool row_shows_a_chevron(int row)
 {
     int right = HAL_DISPLAY_WIDTH - DEFAULT_THEME.metrics.padding;
-    int chevron = text_width(DEFAULT_THEME.fonts.title, "\xE2\x80\xBA");
+    int chevron = text_width(DEFAULT_THEME.fonts.body, ">");
     int gap = DEFAULT_THEME.metrics.detail_gap;
     return columns_have_ink(row, right - chevron, right) &&
            !columns_have_ink(row, right - chevron - gap, right - chevron);
@@ -587,6 +588,30 @@ static void choose_orientation(Orientation orientation)
     CHECK(title_is("Settings"));
 }
 
+static bool row_has_color(int row, Color color)
+{
+    int y = DEFAULT_THEME.metrics.header_height + row * DEFAULT_THEME.metrics.row_height +
+            DEFAULT_THEME.metrics.row_height / 2;
+    return fake_hal_pixel(DEFAULT_THEME.metrics.padding / 2, y) == color;
+}
+
+static void the_accent_setting_recolours_the_selection_at_once(void)
+{
+    start_app_with_library();
+    open_setting(SETTINGS_ACCENT_INDEX);
+    CHECK(title_is("Accent"));
+    move_down(1);
+    tap(KEY_PLAY);
+    CHECK(title_is("Settings"));
+    wait_ms(SLIDE_DURATION_MS);
+    step();
+    int visible = theme_visible_rows(&DEFAULT_THEME);
+    CHECK(row_has_color(visible - 1, COLOR_RGB(255, 69, 58)));
+    Settings settings;
+    CHECK(saved_settings(&settings));
+    CHECK_EQUAL(1, settings.accent);
+}
+
 static void the_orientation_setting_is_saved(void)
 {
     start_app_with_library();
@@ -607,7 +632,7 @@ static void a_swapping_portrait_turns_the_rocker_around_in_lists(void)
     tap(KEY_VOLUME_DOWN);
     tap(KEY_VOLUME_DOWN);
     tap(KEY_PLAY);
-    CHECK(title_is("Gain"));
+    CHECK(title_is("Accent"));
 }
 
 static void the_other_portrait_and_landscape_keep_the_rocker(void)
@@ -618,7 +643,7 @@ static void the_other_portrait_and_landscape_keep_the_rocker(void)
     choose_orientation(keeping);
     tap(KEY_VOLUME_UP);
     tap(KEY_PLAY);
-    CHECK(title_is("Gain"));
+    CHECK(title_is("Accent"));
 }
 
 static bool drew_the_bottom_of_a_portrait_screen(void)
@@ -920,6 +945,17 @@ static void keys_are_ignored_while_saying_goodbye(void)
     CHECK(title_is(title));
     wait_ms(GOODBYE_MS);
     CHECK_EQUAL(1, fake_hal_power_off_count());
+}
+
+static void the_start_time_is_taken_when_the_first_frame_lights_the_screen(void)
+{
+    start_app();
+    step();
+    uint32_t lit_ms = app_start_time_ms();
+    CHECK(lit_ms > 0);
+    wait_ms(1000);
+    step();
+    CHECK_EQUAL(lit_ms, app_start_time_ms());
 }
 
 static void the_splash_ignores_keys_until_it_ends(void)
@@ -1631,7 +1667,7 @@ static void diagnostics_shows_the_firmware_version_from_the_hal(void)
 
 static uint16_t cover_probe(void)
 {
-    return fake_hal_pixel(DEFAULT_THEME.metrics.padding + 56, 108);
+    return fake_hal_pixel(HAL_DISPLAY_WIDTH - DEFAULT_THEME.metrics.padding - 44, 110);
 }
 
 static void now_playing_shows_the_album_cover(void)
@@ -1944,6 +1980,7 @@ int main(void)
         TEST_CASE(gain_is_applied),
         TEST_CASE(saved_settings_are_restored_at_start),
         TEST_CASE(the_orientation_setting_is_saved),
+        TEST_CASE(the_accent_setting_recolours_the_selection_at_once),
         TEST_CASE(a_swapping_portrait_turns_the_rocker_around_in_lists),
         TEST_CASE(the_other_portrait_and_landscape_keep_the_rocker),
         TEST_CASE(the_rocker_stays_turned_around_after_a_restart),
@@ -1969,6 +2006,7 @@ int main(void)
         TEST_CASE(a_slightly_long_press_wakes_the_screen_without_switching_off),
         TEST_CASE(a_volume_hold_under_a_second_changes_the_volume),
         TEST_CASE(keys_are_ignored_while_saying_goodbye),
+        TEST_CASE(the_start_time_is_taken_when_the_first_frame_lights_the_screen),
         TEST_CASE(the_splash_ignores_keys_until_it_ends),
         TEST_CASE(the_splash_draws_over_the_home_screen),
         TEST_CASE(the_sleep_timer_turns_the_player_off),

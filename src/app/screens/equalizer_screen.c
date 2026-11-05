@@ -12,20 +12,22 @@
 #include "ui/navigation.h"
 
 enum {
-    INFO_TOP = 28,
+    INFO_TOP = 22,
     INFO_HEIGHT = 20,
-    COLUMN_TOP = 52,
-    COLUMN_HEIGHT = 82,
-    ZERO_Y = 93,
-    PIXELS_PER_DB = 3,
+    COLUMN_TOP = 44,
+    COLUMN_HEIGHT = 56,
+    ZERO_Y = 72,
+    PIXELS_PER_DB = 2,
+    VALUE_TOP = 102,
+    VALUE_INSET = 8,
+    VALUE_CAPACITY = 8,
     COLUMN_WIDTH = 44,
     COLUMN_LEFT = 6,
-    TRACK_WIDTH = 2,
+    TRACK_WIDTH = 1,
     BAR_WIDTH = 8,
-    KNOB_WIDTH = 18,
-    KNOB_HEIGHT = 4,
-    LABEL_TOP = 136,
-    HINT_TOP = 152,
+    KNOB_WIDTH = 10,
+    KNOB_HEIGHT = 5,
+    LABEL_TOP = 120,
     LINE_HEIGHT = 16,
     STACK_INFO_GAP = 4,
     STACK_ROWS_GAP = 6,
@@ -290,44 +292,47 @@ static void draw_info(const EqualizerEditor *editor, Canvas *canvas)
     const Theme *theme = editor->config.theme;
     int padding = theme->metrics.padding;
     int width = theme->metrics.screen_width - 2 * padding;
-    TextStyle band = {.font = theme->fonts.title,
-                      .color = editor->editing ? theme->colors.selection_top : theme->colors.text};
+    TextStyle band = {.font = theme->fonts.body,
+                      .color = editor->editing ? theme->colors.value : theme->colors.text};
     TextStyle preamp = {.font = theme->fonts.small, .color = theme->colors.text_secondary};
     draw_text(canvas, band, (Rect){padding, INFO_TOP, width, INFO_HEIGHT}, editor->band_text);
-    int preamp_width = text_width(preamp.font, editor->preamp_text);
+    const char *note =
+        editor->bypassed ? i18n_text(STR_SETTINGS_EQ_BYPASS_HINT) : editor->preamp_text;
+    int note_width = text_width(preamp.font, note);
     draw_text(canvas, preamp,
-              (Rect){padding + width - preamp_width, INFO_TOP, preamp_width, INFO_HEIGHT},
-              editor->preamp_text);
-}
-
-static Rect bar_of(int center, int gain)
-{
-    int top = ZERO_Y - gain * PIXELS_PER_DB;
-    int left = center - BAR_WIDTH / 2;
-    return gain >= 0 ? (Rect){left, top, BAR_WIDTH, ZERO_Y - top}
-                     : (Rect){left, ZERO_Y + 1, BAR_WIDTH, top - ZERO_Y};
+              (Rect){padding + width - note_width, INFO_TOP, note_width, INFO_HEIGHT}, note);
 }
 
 static void draw_slider(const EqualizerEditor *editor, Canvas *canvas, int band)
 {
     const ThemeColors *colors = &editor->config.theme->colors;
+    const Font *small = editor->config.theme->fonts.small;
     bool selected = band == editor->band;
+    bool grabbed = selected && editor->editing;
     int left = COLUMN_LEFT + band * COLUMN_WIDTH;
     int center = left + COLUMN_WIDTH / 2;
     int gain = gains_of(editor)[band];
     int knob_y = ZERO_Y - gain * PIXELS_PER_DB - KNOB_HEIGHT / 2;
-    canvas_fill_rect(
-        canvas, (Rect){center - TRACK_WIDTH / 2, COLUMN_TOP + 4, TRACK_WIDTH, COLUMN_HEIGHT - 8},
-        colors->divider);
-    bool grabbed = selected && editor->editing;
-    canvas_fill_rect(canvas, bar_of(center, gain),
-                     grabbed    ? colors->selection_shine
-                     : selected ? colors->selection_background
-                                : colors->text_tertiary);
+    canvas_fill_rect(canvas, (Rect){center, COLUMN_TOP, TRACK_WIDTH, COLUMN_HEIGHT},
+                     selected ? colors->text : colors->text_secondary);
     canvas_fill_rect(canvas, (Rect){center - KNOB_WIDTH / 2, knob_y, KNOB_WIDTH, KNOB_HEIGHT},
-                     selected ? colors->selection_text : colors->text_secondary);
-    TextStyle label = {.font = editor->config.theme->fonts.small,
-                       .color = selected ? colors->text : colors->text_tertiary};
+                     grabbed ? colors->selection_background : colors->text);
+    char value[VALUE_CAPACITY];
+    StringBuilder value_text = string_builder_make(value, sizeof value);
+    if (gain != 0) {
+        string_builder_append_char(&value_text, gain > 0 ? '+' : '-');
+    }
+    string_builder_append_unsigned(&value_text, (unsigned)(gain < 0 ? -gain : gain));
+    Rect value_area = {left + VALUE_INSET, VALUE_TOP, COLUMN_WIDTH - 2 * VALUE_INSET, LINE_HEIGHT};
+    if (grabbed) {
+        canvas_fill_rect(canvas, value_area, colors->selection_background);
+    }
+    TextStyle value_style = {.font = small,
+                             .color = grabbed    ? colors->selection_text
+                                      : selected ? colors->value
+                                                 : colors->text};
+    draw_centered(canvas, value_style, value_area, value);
+    TextStyle label = {.font = small, .color = selected ? colors->text : colors->text_secondary};
     draw_centered(canvas, label, (Rect){left, LABEL_TOP, COLUMN_WIDTH, LINE_HEIGHT},
                   BAND_LABELS[band]);
 }
@@ -444,20 +449,33 @@ static void draw_editor(void *context, Canvas *canvas)
     int width = theme->metrics.screen_width;
     header_draw(canvas, theme, editor->screen.title);
     draw_info(editor, canvas);
-    canvas_fill_rect(
-        canvas,
-        (Rect){COLUMN_LEFT + editor->band * COLUMN_WIDTH, COLUMN_TOP, COLUMN_WIDTH, COLUMN_HEIGHT},
-        editor->editing ? theme->colors.selection_background : theme->colors.header_top);
     canvas_fill_rect(canvas, (Rect){COLUMN_LEFT, ZERO_Y, width - 2 * COLUMN_LEFT, 1},
                      theme->colors.text_tertiary);
     for (int band = 0; band < EQUALIZER_CUSTOM_BANDS; band++) {
         draw_slider(editor, canvas, band);
     }
-    TextStyle hint = {.font = theme->fonts.small, .color = theme->colors.text_tertiary};
-    draw_centered(canvas, hint, (Rect){0, HINT_TOP, width, LINE_HEIGHT},
-                  i18n_text(editor->bypassed  ? STR_SETTINGS_EQ_BYPASS_HINT
-                            : editor->editing ? STR_SETTINGS_EQ_EDIT_HINT
-                                              : STR_SETTINGS_EQ_PICK_HINT));
+}
+
+static const SoftKeys PICK_KEYS = {{
+    [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_LEFT, STRING_COUNT},
+    [SOFT_KEY_VOLUME_UP] = {STR_KEY_RIGHT, STRING_COUNT},
+    [SOFT_KEY_PLAY] = {STR_KEY_ADJUST, STR_KEY_HOLD_ZERO},
+    [SOFT_KEY_MENU] = {STR_KEY_PLAYING, STRING_COUNT},
+    [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
+}};
+
+static const SoftKeys EDIT_KEYS = {{
+    [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_LOWER, STRING_COUNT},
+    [SOFT_KEY_VOLUME_UP] = {STR_KEY_RAISE, STRING_COUNT},
+    [SOFT_KEY_PLAY] = {STR_KEY_DONE, STR_KEY_HOLD_ZERO},
+    [SOFT_KEY_MENU] = {STR_KEY_PLAYING, STRING_COUNT},
+    [SOFT_KEY_BACK] = {STR_KEY_DONE, STR_KEY_HOLD_HOME},
+}};
+
+static const SoftKeys *editor_soft_keys(void *context)
+{
+    const EqualizerEditor *editor = context;
+    return editor->editing ? &EDIT_KEYS : &PICK_KEYS;
 }
 
 static void init_editor(EqualizerEditor *editor, EqualizerConfig config)
@@ -469,6 +487,7 @@ static void init_editor(EqualizerEditor *editor, EqualizerConfig config)
         .enter = enter_editor,
         .handle_key = handle_editor_key,
         .draw = draw_editor,
+        .soft_keys = editor_soft_keys,
     };
 }
 

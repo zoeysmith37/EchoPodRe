@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 #include "gfx/text.h"
+#include "ui/icons.h"
 #include "ui/label.h"
 
 enum {
@@ -13,10 +14,11 @@ enum {
     SECTION_HEIGHT_SHARE = 2,
     SECTION_SHARE_PARTS_HIGH = 3,
     SECTION_WIDTH_SHARE = 4,
-    SECTION_SHARE_PARTS_WIDE = 7
+    SECTION_SHARE_PARTS_WIDE = 7,
+    ICON_ROOM = 20
 };
 
-static const char CHEVRON[] = "\xE2\x80\xBA";
+static const char CHEVRON[] = ">";
 static const char SECTION_LABELS[][2] = {"#", "A", "B", "C", "D", "E", "F", "G", "H", "I",
                                          "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S",
                                          "T", "U", "V", "W", "X", "Y", "Z", "#"};
@@ -210,7 +212,7 @@ static Row draw_chevron(const ListView *view, Canvas *canvas, Row row)
         return row;
     }
     Color color = row.selected ? view->theme->colors.selection_text : view->theme->colors.chevron;
-    TextStyle style = {.font = view->theme->fonts.title, .color = color};
+    TextStyle style = {.font = view->theme->fonts.body, .color = color};
     int width = text_width(style.font, CHEVRON);
     Rect area = {row.text.x + row.text.width - width, row.text.y, width, row.text.height};
     label_draw(canvas, style, (Label){.area = area, .text = CHEVRON});
@@ -225,7 +227,7 @@ static Row draw_detail(const ListView *view, Canvas *canvas, Row row)
     if (detail == NULL) {
         return row;
     }
-    TextStyle style = row_style(view, row.selected, view->theme->colors.text_secondary);
+    TextStyle style = row_style(view, row.selected, view->theme->colors.value);
     bool narrow = theme_is_portrait(view->theme);
     if (narrow) {
         style.font = view->theme->fonts.small;
@@ -272,6 +274,15 @@ static void draw_row(const ListView *view, Canvas *canvas, Row row, uint32_t now
                     row.area.height - SHINE_HEIGHT};
         canvas_fill_rect(canvas, shine, colors->selection_shine);
         canvas_fill_gradient(canvas, bar, colors->selection_top, colors->selection_background);
+    }
+    const ListModel *model = view->model;
+    int icon = model->icon != NULL ? model->icon(model->context, row.index) : MENU_ICON_NONE;
+    if (icon != MENU_ICON_NONE) {
+        Color color = row.selected ? view->theme->colors.selection_text : view->theme->colors.text;
+        icon_draw_menu(canvas, icon, row.text.x,
+                       row.text.y + (row.text.height - MENU_ICON_SIZE) / 2, color);
+        row.text.x += ICON_ROOM;
+        row.text.width -= ICON_ROOM;
     }
     draw_label(view, canvas, draw_detail(view, canvas, draw_chevron(view, canvas, row)), now_ms);
 }

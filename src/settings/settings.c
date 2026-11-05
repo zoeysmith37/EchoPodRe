@@ -3,7 +3,7 @@
 #include "core/hash.h"
 
 enum {
-    VERSION = 7,
+    VERSION = 8,
     FIRST_VERSION = 1,
     AUTO_OFF_VERSION = 2,
     USB_MODE_VERSION = 3,
@@ -11,6 +11,9 @@ enum {
     ORIENTATION_VERSION = 5,
     LANGUAGE_VERSION = 6,
     DAC_VERSION = 7,
+    ACCENT_VERSION = 8,
+    ACCENT_SHIFT = 4,
+    ORIENTATION_MASK = 0x0F,
     FILTER_SHIFT = 5,
     BALANCE_MASK = 0x1F,
     MAGIC_SIZE = 4,
@@ -62,6 +65,7 @@ Settings settings_defaults(void)
         .language = LANGUAGE_ENGLISH,
         .filter = 0,
         .balance = SETTINGS_BALANCE_CENTER,
+        .accent = 0,
     };
 }
 
@@ -128,7 +132,7 @@ void settings_encode(const Settings *settings, uint8_t *bytes)
     bytes[AUTO_OFF_FIELD] = settings->auto_off;
     bytes[USB_MODE_FIELD] = (uint8_t)settings->usb_mode;
     bytes[DAC_VOLUME_FIELD] = settings->dac_volume;
-    bytes[ORIENTATION_FIELD] = (uint8_t)settings->orientation;
+    bytes[ORIENTATION_FIELD] = (uint8_t)(settings->accent << ACCENT_SHIFT | (uint8_t)settings->orientation);
     bytes[LANGUAGE_FIELD] = (uint8_t)settings->language;
     bytes[DAC_FIELD] = (uint8_t)(settings->filter << FILTER_SHIFT | settings->balance);
     put_u32(bytes, CHECKSUM_FIELD, checksum_of(bytes));
@@ -157,7 +161,10 @@ static bool values_valid(const uint8_t *bytes)
            bytes[AUTO_OFF_FIELD] < AUTO_OFF_OPTION_COUNT &&
            bytes[USB_MODE_FIELD] < USB_MODE_COUNT &&
            bytes[DAC_VOLUME_FIELD] <= SETTINGS_VOLUME_MAX &&
-           bytes[ORIENTATION_FIELD] < ORIENTATION_COUNT &&
+           (bytes[ORIENTATION_FIELD] & ORIENTATION_MASK) < ORIENTATION_COUNT &&
+           (bytes[VERSION_FIELD] < ACCENT_VERSION
+                ? bytes[ORIENTATION_FIELD] < ORIENTATION_COUNT
+                : bytes[ORIENTATION_FIELD] >> ACCENT_SHIFT < ACCENT_COUNT) &&
            (bytes[VERSION_FIELD] < LANGUAGE_VERSION || bytes[LANGUAGE_FIELD] < LANGUAGE_COUNT) &&
            (bytes[VERSION_FIELD] < DAC_VERSION ||
             ((bytes[DAC_FIELD] >> FILTER_SHIFT) < DAC_FILTER_COUNT &&
@@ -187,12 +194,14 @@ bool settings_decode(const uint8_t *bytes, uint32_t length, Settings *settings)
                           : bytes[DAC_VOLUME_FIELD],
         .orientation = bytes[VERSION_FIELD] < ORIENTATION_VERSION
                            ? ORIENTATION_LANDSCAPE
-                           : (Orientation)bytes[ORIENTATION_FIELD],
+                           : (Orientation)(bytes[ORIENTATION_FIELD] & ORIENTATION_MASK),
         .language = bytes[VERSION_FIELD] < LANGUAGE_VERSION ? LANGUAGE_ENGLISH
                                                             : (Language)bytes[LANGUAGE_FIELD],
         .filter = bytes[VERSION_FIELD] < DAC_VERSION ? 0 : bytes[DAC_FIELD] >> FILTER_SHIFT,
         .balance = bytes[VERSION_FIELD] < DAC_VERSION ? SETTINGS_BALANCE_CENTER
                                                       : bytes[DAC_FIELD] & BALANCE_MASK,
+        .accent =
+            bytes[VERSION_FIELD] < ACCENT_VERSION ? 0 : bytes[ORIENTATION_FIELD] >> ACCENT_SHIFT,
     };
     return true;
 }

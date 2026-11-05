@@ -29,7 +29,7 @@ Rect frame_overlay_area(const Theme *theme)
 
 Color frame_overlay_background(void)
 {
-    return COLOR_RGB(0, 0, 0);
+    return COLOR_RGB(28, 28, 32);
 }
 
 static void append_milliseconds(StringBuilder *builder, const char *prefix, uint32_t microseconds)

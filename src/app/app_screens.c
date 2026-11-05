@@ -7,6 +7,7 @@
 #include "diagnostics_values.h"
 #include "hal/power.h"
 #include "hal/system.h"
+#include "ui/icons.h"
 
 typedef enum MusicSource {
     MUSIC_COVER_FLOW,
@@ -187,6 +188,12 @@ static void build_home(AppScreens *screens, AppScreensContext context)
         app_screens_open_item(i18n_text(STR_DIAG_TITLE), &screens->diagnostics.screen);
     screens->home_items[5] =
         app_screens_open_item(i18n_text(STR_MENU_NOW_PLAYING), &screens->now_playing.screen);
+    screens->home_items[0].icon = MENU_ICON_MUSIC;
+    screens->home_items[1].icon = MENU_ICON_BOOK;
+    screens->home_items[2].icon = MENU_ICON_PODCAST;
+    screens->home_items[3].icon = MENU_ICON_SETTINGS;
+    screens->home_items[4].icon = MENU_ICON_DIAGNOSTICS;
+    screens->home_items[5].icon = MENU_ICON_NOW_PLAYING;
     screens->home_items[5].shown = player_has_track;
     screens->home_items[5].shown_context = context.player;
     home_art_init(&screens->home_art, context.covers, context.store, context.player, theme);

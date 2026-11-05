@@ -5,6 +5,7 @@
 
 #include "core/key_tracker.h"
 #include "gfx/canvas.h"
+#include "ui/soft_keys.h"
 
 typedef struct Screen Screen;
 
@@ -32,6 +33,7 @@ struct Screen {
     ScreenAction (*handle_key)(void *context, KeyEvent event, uint32_t now_ms);
     void (*update)(void *context, uint32_t now_ms);
     void (*draw)(void *context, Canvas *canvas);
+    const SoftKeys *(*soft_keys)(void *context);
 };
 
 ScreenAction screen_action_none(void);

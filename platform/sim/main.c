@@ -196,7 +196,6 @@ int main(int argument_count, char **arguments)
     sim_power_configure(session.options.battery_percent, session.options.battery_charging);
     sim_glyphs_attach();
     app_start();
-    app_show_splash();
     run(&session);
     return finish(&session.options);
 }

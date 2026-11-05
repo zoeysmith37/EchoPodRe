@@ -557,6 +557,20 @@ void browse_pool_init(BrowsePool *pool, BrowsePoolConfig config)
     }
 }
 
+static const SoftKeys BROWSE_KEYS = {{
+    [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_UP, STRING_COUNT},
+    [SOFT_KEY_VOLUME_UP] = {STR_KEY_DOWN, STRING_COUNT},
+    [SOFT_KEY_PLAY] = {STR_KEY_OPEN, STR_KEY_HOLD_MORE},
+    [SOFT_KEY_MENU] = {STR_KEY_PLAYING, STRING_COUNT},
+    [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
+}};
+
+static const SoftKeys *browse_soft_keys(void *context)
+{
+    (void)context;
+    return &BROWSE_KEYS;
+}
+
 Screen *browse_pool_open(BrowsePool *pool, int level, BrowseQuery query)
 {
     if (level < 0 || level >= BROWSE_DEPTH) {
@@ -585,6 +599,7 @@ Screen *browse_pool_open(BrowsePool *pool, int level, BrowseQuery query)
         .handle_key = handle_key,
         .update = update,
         .draw = draw,
+        .soft_keys = browse_soft_keys,
     };
     return &browse->screen;
 }

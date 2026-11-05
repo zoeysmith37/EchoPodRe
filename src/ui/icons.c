@@ -1,6 +1,7 @@
 #include "ui/icons.h"
 
 #include <stdbool.h>
+#include <stdint.h>
 
 enum {
     PAUSE_BAR_TENTHS = 3,
@@ -123,6 +124,30 @@ void icon_draw_bluetooth(Canvas *canvas, Rect area, Color color)
         if (row >= quarter && row <= lower) {
             dot(canvas, area, along(row, quarter, right, lower, 0), row, color);
             dot(canvas, area, along(row, quarter, 0, lower, right), row, color);
+        }
+    }
+}
+
+static const uint16_t MENU_ICON_ROWS[MENU_ICON_COUNT - 1][MENU_ICON_SIZE] = {
+    {0x0FC, 0x0FC, 0x084, 0x084, 0x084, 0x084, 0x084, 0x39C, 0x7BC, 0x7BC, 0x318, 0x000},
+    {0x000, 0x79E, 0x861, 0x861, 0x861, 0x861, 0x861, 0x861, 0x861, 0x79E, 0x060, 0x000},
+    {0x0F0, 0x108, 0x108, 0x108, 0x108, 0x50A, 0x4F2, 0x204, 0x1F8, 0x060, 0x060, 0x1F8},
+    {0x060, 0x2F4, 0x7FE, 0x39C, 0x70E, 0xF0F, 0xF0F, 0x70E, 0x39C, 0x7FE, 0x2F4, 0x060},
+    {0x000, 0x002, 0x005, 0x084, 0x148, 0x148, 0xD48, 0x228, 0x210, 0x000, 0xFFF, 0x000},
+    {0x000, 0xFFF, 0x801, 0xB0D, 0xA95, 0xB0D, 0x801, 0x9F9, 0xA05, 0xFFF, 0x000, 0x000},
+};
+
+void icon_draw_menu(Canvas *canvas, int icon, int left, int top, Color color)
+{
+    if (icon <= MENU_ICON_NONE || icon >= MENU_ICON_COUNT) {
+        return;
+    }
+    const uint16_t *rows = MENU_ICON_ROWS[icon - 1];
+    for (int row = 0; row < MENU_ICON_SIZE; row++) {
+        for (int column = 0; column < MENU_ICON_SIZE; column++) {
+            if ((rows[row] >> (MENU_ICON_SIZE - 1 - column)) & 1u) {
+                canvas_fill_rect(canvas, (Rect){left + column, top + row, 1, 1}, color);
+            }
         }
     }
 }

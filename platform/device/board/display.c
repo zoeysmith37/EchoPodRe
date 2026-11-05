@@ -23,9 +23,8 @@ enum {
     PANEL_ID_BYTES = 4,
     PANEL_FIRST_BUS_PIN = 16,
     PANEL_LAST_BUS_PIN = 25,
-    RESET_HIGH_MS = 50,
-    RESET_LOW_MS = 150,
-    RESET_SETTLE_MS = 30,
+    RESET_HIGH_MS = 1,
+    RESET_LOW_MS = 10,
     RESET_READY_MS = 120,
     CLEAR_ROWS = 2,
     PWM_GATE = 0x90,
@@ -264,7 +263,6 @@ void board_display_start(void)
     mux_panel_pins();
     gpio_output(PANEL_RESET, true);
     set_bus_idle();
-    pulse_reset(RESET_SETTLE_MS);
     pulse_reset(RESET_READY_MS);
     panel_send_init(&BUS, panel_variant_of_id(read_panel_id()));
     board_display_clear();

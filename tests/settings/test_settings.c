@@ -100,7 +100,7 @@ static void the_usb_mode_and_dac_volume_are_saved_at_bytes_fifteen_and_sixteen(v
     Settings settings = custom_settings();
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
-    CHECK_EQUAL(7, bytes[VERSION_FIELD]);
+    CHECK_EQUAL(8, bytes[VERSION_FIELD]);
     CHECK_EQUAL(USB_MODE_DAC, bytes[USB_MODE_FIELD]);
     CHECK_EQUAL(37, bytes[DAC_VOLUME_FIELD]);
 }
@@ -223,7 +223,43 @@ static void a_newer_version_is_rejected(void)
     Settings settings = custom_settings();
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
-    bytes[VERSION_FIELD] = 8;
+    bytes[VERSION_FIELD] = 9;
+    rewrite_checksum(bytes);
+    CHECK(!settings_decode(bytes, sizeof bytes, &settings));
+}
+
+static void the_accent_shares_byte_seventeen_with_the_orientation(void)
+{
+    Settings settings = custom_settings();
+    settings.accent = 4;
+    uint8_t bytes[SETTINGS_FILE_SIZE];
+    settings_encode(&settings, bytes);
+    CHECK_EQUAL(4 << 4 | ORIENTATION_PORTRAIT_FLIPPED, bytes[ORIENTATION_FIELD]);
+    Settings decoded;
+    CHECK(settings_decode(bytes, sizeof bytes, &decoded));
+    CHECK_EQUAL(4, decoded.accent);
+    CHECK_EQUAL(ORIENTATION_PORTRAIT_FLIPPED, decoded.orientation);
+}
+
+static void a_version_seven_file_loads_with_the_first_accent(void)
+{
+    Settings settings = custom_settings();
+    uint8_t bytes[SETTINGS_FILE_SIZE];
+    settings_encode(&settings, bytes);
+    bytes[VERSION_FIELD] = 7;
+    rewrite_checksum(bytes);
+    Settings decoded;
+    CHECK(settings_decode(bytes, sizeof bytes, &decoded));
+    CHECK_EQUAL(0, decoded.accent);
+    CHECK_EQUAL(ORIENTATION_PORTRAIT_FLIPPED, decoded.orientation);
+}
+
+static void an_unknown_accent_is_rejected(void)
+{
+    Settings settings = custom_settings();
+    uint8_t bytes[SETTINGS_FILE_SIZE];
+    settings_encode(&settings, bytes);
+    bytes[ORIENTATION_FIELD] = (uint8_t)(ACCENT_COUNT << 4 | ORIENTATION_LANDSCAPE);
     rewrite_checksum(bytes);
     CHECK(!settings_decode(bytes, sizeof bytes, &settings));
 }
@@ -353,6 +389,9 @@ int main(void)
         TEST_CASE(an_unknown_language_is_rejected),
         TEST_CASE(an_unknown_orientation_is_rejected),
         TEST_CASE(a_newer_version_is_rejected),
+        TEST_CASE(the_accent_shares_byte_seventeen_with_the_orientation),
+        TEST_CASE(a_version_seven_file_loads_with_the_first_accent),
+        TEST_CASE(an_unknown_accent_is_rejected),
         TEST_CASE(the_filter_and_balance_share_byte_nineteen),
         TEST_CASE(a_version_six_file_loads_with_the_first_filter_and_centred_balance),
         TEST_CASE(an_unknown_filter_or_balance_is_rejected),

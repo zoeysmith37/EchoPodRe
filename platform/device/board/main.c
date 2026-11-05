@@ -178,7 +178,6 @@ void board_main(void)
     switch_off_when_empty(boot_millivolts);
     board_glyphs_start();
     app_start();
-    app_show_splash();
     board_stall_pause(false);
     for (;;) {
         board_stall_beat();
