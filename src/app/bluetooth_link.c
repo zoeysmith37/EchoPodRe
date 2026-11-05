@@ -71,8 +71,6 @@ static void wake(BluetoothLink *link, uint32_t now_ms)
     link->dozing = false;
     link->fresh = true;
     reset_session(link, now_ms);
-    link->welcoming = true;
-    link->woke_ms = now_ms;
 }
 
 void bluetooth_link_start(BluetoothLink *link, Toast *toast, uint32_t now_ms)
@@ -230,9 +228,6 @@ static void follow_connection(BluetoothLink *link, const HalBluetoothStatus *sta
     if (!connected) {
         link->forgetting = false;
     }
-    if (connected) {
-        link->welcoming = false;
-    }
     if (connected && !link->connected && !link->forgetting) {
         link->connected = true;
         link->linked = status->connected;
@@ -274,8 +269,6 @@ static const HalBluetoothDevice *next_target(const BluetoothLink *link)
 
 static void attempt(BluetoothLink *link, const HalBluetoothDevice *device, uint32_t now_ms)
 {
-    link->auto_attempt = !link->has_target;
-    link->attempt_ms = now_ms;
     link->target = *device;
     link->has_target = false;
     link->attempting = true;
@@ -336,16 +329,6 @@ static bool connect_found(BluetoothLink *link, const HalBluetoothStatus *status,
     return true;
 }
 
-static void welcome_again(BluetoothLink *link, uint32_t now_ms)
-{
-    link->auto_attempt = false;
-    link->paired_seen = false;
-    link->has_target = false;
-    link->welcoming = true;
-    link->woke_ms = now_ms;
-    link->retried_ms = now_ms;
-}
-
 static bool wait_for_link(BluetoothLink *link, const HalBluetoothStatus *status, uint32_t now_ms)
 {
     if (status->pairing != HAL_BLUETOOTH_PAIRED) {
@@ -355,9 +338,6 @@ static bool wait_for_link(BluetoothLink *link, const HalBluetoothStatus *status,
     if (!link->paired_seen) {
         link->paired_seen = true;
         link->paired_ms = now_ms;
-    } else if (now_ms - link->paired_ms >= BLUETOOTH_LINK_CONFIRM_MS && link->auto_attempt) {
-        hal_bluetooth_disconnect();
-        welcome_again(link, now_ms);
     } else if (now_ms - link->paired_ms >= BLUETOOTH_LINK_CONFIRM_MS) {
         hal_bluetooth_disconnect();
         link->paired_seen = false;
@@ -374,10 +354,6 @@ static void find_device(BluetoothLink *link, const HalBluetoothStatus *status, u
     }
     if (status->state == HAL_BLUETOOTH_CONNECTING) {
         link->attempting = true;
-        if (link->auto_attempt && now_ms - link->attempt_ms >= BLUETOOTH_LINK_STUCK_MS) {
-            hal_bluetooth_disconnect();
-            welcome_again(link, now_ms);
-        }
         return;
     }
     if (status->state == HAL_BLUETOOTH_SCANNING) {
@@ -395,17 +371,10 @@ static void find_device(BluetoothLink *link, const HalBluetoothStatus *status, u
     if (connect_found(link, status, now_ms)) {
         return;
     }
-    if (link->welcoming && now_ms - link->woke_ms >= BLUETOOTH_LINK_WELCOME_MS) {
-        link->welcoming = false;
-    }
-    if (link->welcoming && !link->has_target && !link->browsing) {
-        return;
-    }
-    const HalBluetoothDevice *device = next_target(link);
     bool due = now_ms - link->retried_ms >= BLUETOOTH_LINK_RETRY_MS;
-    if (device != NULL && due && (link->has_target || !link->browsing || link->searched)) {
-        attempt(link, device, now_ms);
-    } else if (link->browsing && (!link->searched || device == NULL)) {
+    if (link->has_target && due) {
+        attempt(link, &link->target, now_ms);
+    } else if (link->browsing && (!link->searched || next_target(link) == NULL)) {
         start_scan(link, now_ms);
     }
 }

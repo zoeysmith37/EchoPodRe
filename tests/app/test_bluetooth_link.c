@@ -40,7 +40,7 @@ static void save(bool enabled, const HalBluetoothDevice *device)
 
 static void start(void)
 {
-    bluetooth_link_start(&link, &toast, (uint32_t)(START_MS - BLUETOOTH_LINK_WELCOME_MS));
+    bluetooth_link_start(&link, &toast, START_MS);
 }
 
 static void step(uint32_t now_ms)
@@ -115,16 +115,33 @@ static void turning_off_powers_the_module_down(void)
     CHECK(summary_is("Off"));
 }
 
-static void power_on_reconnects_the_saved_device(void)
+static void power_on_waits_for_the_saved_headphones_to_call(void)
 {
     fresh();
     save(true, &BUDS);
     start();
     CHECK(fake_hal_bluetooth_powered());
     ready();
+    for (uint32_t second = 0; second < 60; second++) {
+        step(START_MS + 100 + second * 1000);
+    }
+    CHECK_EQUAL(0, fake_hal_bluetooth_connect_count());
+    connect_to(&BUDS);
+    step(START_MS + 61000);
+    CHECK(link.connected);
+}
+
+static void a_chosen_device_that_fails_is_retried(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    ready();
+    bluetooth_link_choose(&link, 0, START_MS + 50);
     step(START_MS + 100);
     CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
-    CHECK(strcmp("Buds", fake_hal_bluetooth_connect_target()->name) == 0);
+    step(START_MS + 200);
+    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
 }
 
 static void headphones_that_connect_themselves_are_left_alone(void)
@@ -139,33 +156,8 @@ static void headphones_that_connect_themselves_are_left_alone(void)
     connect_to(&BUDS);
     step(START_MS + 3000);
     CHECK(link.connected);
-    step(START_MS + BLUETOOTH_LINK_WELCOME_MS + 100);
+    step(START_MS + 9000);
     CHECK_EQUAL(0, fake_hal_bluetooth_connect_count());
-}
-
-static void the_saved_headphones_are_called_once_the_welcome_is_over(void)
-{
-    fresh();
-    save(true, &BUDS);
-    bluetooth_link_start(&link, &toast, START_MS);
-    ready();
-    step(START_MS + BLUETOOTH_LINK_WELCOME_MS - 1);
-    CHECK_EQUAL(0, fake_hal_bluetooth_connect_count());
-    step(START_MS + BLUETOOTH_LINK_WELCOME_MS);
-    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
-}
-
-static void a_failed_reconnect_is_retried_later(void)
-{
-    fresh();
-    save(true, &BUDS);
-    start();
-    ready();
-    step(START_MS + 100);
-    step(START_MS + 200);
-    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
-    step(START_MS + 100 + BLUETOOTH_LINK_RETRY_MS);
-    CHECK_EQUAL(2, fake_hal_bluetooth_connect_count());
 }
 
 static void a_paired_reply_is_waited_for_without_searching(void)
@@ -175,6 +167,7 @@ static void a_paired_reply_is_waited_for_without_searching(void)
     start();
     bluetooth_link_browse(&link, true, START_MS);
     ready();
+    bluetooth_link_choose(&link, 0, START_MS + 50);
     step(START_MS + 100);
     CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
     fake_hal_bluetooth()->pairing = HAL_BLUETOOTH_PAIRED;
@@ -191,6 +184,7 @@ static void a_stalled_pairing_is_reset_and_tried_again(void)
     save(true, &BUDS);
     start();
     ready();
+    bluetooth_link_choose(&link, 0, START_MS + 50);
     step(START_MS + 100);
     CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
     fake_hal_bluetooth()->pairing = HAL_BLUETOOTH_PAIRED;
@@ -201,33 +195,11 @@ static void a_stalled_pairing_is_reset_and_tried_again(void)
     step(stalled_ms);
     CHECK_EQUAL(1, fake_hal_bluetooth_disconnect_count());
     fake_hal_bluetooth()->pairing = HAL_BLUETOOTH_PAIRING_NONE;
-    step(stalled_ms + BLUETOOTH_LINK_WELCOME_MS - 1);
+    step(stalled_ms + BLUETOOTH_LINK_RESET_MS - 1);
     CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
-    step(stalled_ms + BLUETOOTH_LINK_WELCOME_MS);
+    step(stalled_ms + BLUETOOTH_LINK_RESET_MS);
     CHECK_EQUAL(2, fake_hal_bluetooth_connect_count());
     CHECK(strcmp("Buds", fake_hal_bluetooth_connect_target()->name) == 0);
-}
-
-static void a_stuck_reconnect_is_dropped_so_the_headphones_can_come_back(void)
-{
-    fresh();
-    save(true, &BUDS);
-    start();
-    ready();
-    step(START_MS + 100);
-    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
-    fake_hal_bluetooth()->state = HAL_BLUETOOTH_CONNECTING;
-    step(START_MS + 100 + BLUETOOTH_LINK_STUCK_MS - 1);
-    CHECK_EQUAL(0, fake_hal_bluetooth_disconnect_count());
-    uint32_t stuck_ms = START_MS + 100 + BLUETOOTH_LINK_STUCK_MS;
-    step(stuck_ms);
-    CHECK_EQUAL(1, fake_hal_bluetooth_disconnect_count());
-    ready();
-    step(stuck_ms + 1000);
-    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
-    connect_to(&BUDS);
-    step(stuck_ms + 3000);
-    CHECK(link.connected);
 }
 
 static void a_chosen_device_is_not_dropped_while_it_connects(void)
@@ -239,7 +211,7 @@ static void a_chosen_device_is_not_dropped_while_it_connects(void)
     bluetooth_link_choose(&link, 0, START_MS + 50);
     step(START_MS + 100);
     fake_hal_bluetooth()->state = HAL_BLUETOOTH_CONNECTING;
-    step(START_MS + 100 + BLUETOOTH_LINK_STUCK_MS + 1000);
+    step(START_MS + 20000);
     CHECK_EQUAL(0, fake_hal_bluetooth_disconnect_count());
 }
 
@@ -257,28 +229,6 @@ static void restart_for_search(uint32_t failed_ms)
     CHECK_EQUAL(BLUETOOTH_DEVICE_IDLE, bluetooth_link_device_state(&link, 0));
     ready();
     step(failed_ms + BLUETOOTH_LINK_RESTART_MS + 100);
-}
-
-static void a_search_and_a_reconnect_take_turns(void)
-{
-    fresh();
-    save(true, &BUDS);
-    start();
-    bluetooth_link_browse(&link, true, START_MS);
-    ready();
-    step(START_MS + 100);
-    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
-    fake_hal_bluetooth()->pairing = HAL_BLUETOOTH_PAIRING_FAILED;
-    restart_for_search(START_MS + 200);
-    CHECK_EQUAL(1, fake_hal_bluetooth_scan_count());
-    CHECK_EQUAL(HAL_BLUETOOTH_SCANNING, fake_hal_bluetooth()->state);
-    step(START_MS + 100 + 2 * BLUETOOTH_LINK_RETRY_MS);
-    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
-    CHECK(summary_is("Searching…"));
-    ready();
-    step(START_MS + 100 + 2 * BLUETOOTH_LINK_RETRY_MS + 100);
-    CHECK_EQUAL(2, fake_hal_bluetooth_connect_count());
-    CHECK_EQUAL(1, fake_hal_bluetooth_scan_count());
 }
 
 static void the_first_search_after_power_on_needs_no_restart(void)
@@ -301,6 +251,7 @@ static void pair_new_device_after_a_connect_attempt_restarts_the_module(void)
     save(true, &BUDS);
     start();
     ready();
+    bluetooth_link_choose(&link, 0, START_MS + 50);
     step(START_MS + 100);
     CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
     fake_hal_bluetooth()->state = HAL_BLUETOOTH_CONNECTING;
@@ -320,6 +271,7 @@ static void a_device_chosen_during_a_restart_connects_once_the_module_is_ready(v
     start();
     bluetooth_link_browse(&link, true, START_MS);
     ready();
+    bluetooth_link_choose(&link, 0, START_MS + 50);
     step(START_MS + 100);
     fake_hal_bluetooth()->pairing = HAL_BLUETOOTH_PAIRING_FAILED;
     step(START_MS + 200);
@@ -341,6 +293,7 @@ static void leaving_the_screen_during_a_restart_drops_the_search(void)
     start();
     bluetooth_link_browse(&link, true, START_MS);
     ready();
+    bluetooth_link_choose(&link, 0, START_MS + 50);
     step(START_MS + 100);
     fake_hal_bluetooth()->pairing = HAL_BLUETOOTH_PAIRING_FAILED;
     step(START_MS + 200);
@@ -352,7 +305,7 @@ static void leaving_the_screen_during_a_restart_drops_the_search(void)
     step(START_MS + 300 + BLUETOOTH_LINK_RESTART_MS);
     CHECK_EQUAL(0, fake_hal_bluetooth_scan_count());
     step(START_MS + 100 + BLUETOOTH_LINK_RETRY_MS);
-    CHECK_EQUAL(2, fake_hal_bluetooth_connect_count());
+    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
 }
 
 static void turning_bluetooth_off_during_a_restart_keeps_it_off(void)
@@ -377,6 +330,7 @@ static void nothing_is_retried_while_connecting(void)
     save(true, &BUDS);
     start();
     ready();
+    bluetooth_link_choose(&link, 0, START_MS + 50);
     step(START_MS + 100);
     fake_hal_bluetooth()->state = HAL_BLUETOOTH_CONNECTING;
     step(START_MS + 100 + BLUETOOTH_LINK_RETRY_MS);
@@ -576,7 +530,7 @@ static void an_unused_module_switches_itself_off(void)
     save(true, &BUDS);
     start();
     ready();
-    uint32_t woke_ms = (uint32_t)(START_MS - BLUETOOTH_LINK_WELCOME_MS);
+    uint32_t woke_ms = START_MS;
     step(woke_ms + BLUETOOTH_LINK_IDLE_OFF_MS - 1);
     CHECK(fake_hal_bluetooth_powered());
     step(woke_ms + BLUETOOTH_LINK_IDLE_OFF_MS);
@@ -618,6 +572,7 @@ static void a_search_that_finds_remembered_headphones_connects_them(void)
     start();
     bluetooth_link_browse(&link, true, START_MS);
     ready();
+    bluetooth_link_choose(&link, 0, START_MS + 50);
     step(START_MS + 100);
     CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
     fake_hal_bluetooth()->pairing = HAL_BLUETOOTH_PAIRING_FAILED;
@@ -782,16 +737,13 @@ int main(void)
         TEST_CASE(starts_off_when_never_turned_on),
         TEST_CASE(turning_on_powers_the_module_and_is_remembered),
         TEST_CASE(turning_off_powers_the_module_down),
-        TEST_CASE(power_on_reconnects_the_saved_device),
+        TEST_CASE(power_on_waits_for_the_saved_headphones_to_call),
+        TEST_CASE(a_chosen_device_that_fails_is_retried),
         TEST_CASE(headphones_that_connect_themselves_are_left_alone),
-        TEST_CASE(the_saved_headphones_are_called_once_the_welcome_is_over),
-        TEST_CASE(a_failed_reconnect_is_retried_later),
         TEST_CASE(a_paired_reply_is_waited_for_without_searching),
         TEST_CASE(a_stalled_pairing_is_reset_and_tried_again),
-        TEST_CASE(a_stuck_reconnect_is_dropped_so_the_headphones_can_come_back),
         TEST_CASE(a_chosen_device_is_not_dropped_while_it_connects),
         TEST_CASE(nothing_is_retried_while_connecting),
-        TEST_CASE(a_search_and_a_reconnect_take_turns),
         TEST_CASE(the_first_search_after_power_on_needs_no_restart),
         TEST_CASE(pair_new_device_after_a_connect_attempt_restarts_the_module),
         TEST_CASE(a_device_chosen_during_a_restart_connects_once_the_module_is_ready),

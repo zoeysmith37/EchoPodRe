@@ -27,7 +27,7 @@ static Screen *open_screen(bool enabled, const HalBluetoothDevice *saved, bool d
     }
     bluetooth_store_save(&stored);
     toast = (Toast){0};
-    bluetooth_link_start(&link, &toast, (uint32_t)(START_MS - BLUETOOTH_LINK_WELCOME_MS));
+    bluetooth_link_start(&link, &toast, START_MS);
     Screen *screen = bluetooth_screen_init(&bluetooth, &link, &DEFAULT_THEME);
     ScreenAction open =
         details ? bluetooth_screen_open_details(&bluetooth) : bluetooth_screen_open(&bluetooth);
@@ -255,6 +255,7 @@ static void pair_new_device_shows_searching_while_the_module_restarts(void)
 {
     Screen *screen = open_screen(true, &BUDS, false);
     fake_hal_bluetooth()->state = HAL_BLUETOOTH_READY;
+    bluetooth_link_choose(&link, 0, START_MS + 50);
     step_link(START_MS + 100);
     CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
     fake_hal_bluetooth()->pairing = HAL_BLUETOOTH_PAIRING_FAILED;
