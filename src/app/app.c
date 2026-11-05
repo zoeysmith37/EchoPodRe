@@ -108,6 +108,9 @@ typedef struct AppState {
     uint32_t recent_track;
     uint32_t wanted_mhz;
     uint32_t clock_switches;
+    bool clock_switched;
+    bool clock_pending;
+    uint32_t clock_switched_ms;
     uint32_t slow_us;
     char slow_phase;
     uint32_t phase_us;
@@ -158,6 +161,7 @@ static const FadeTiming SPLASH_TIMING = {.fade_ms = 300, .hold_ms = 200, .rising
 static const uint32_t SCREEN_ON_CLOCK_MHZ = 200;
 static const uint32_t IDLE_CLOCK_MHZ = 96;
 static const uint32_t LIGHT_RATE_HZ = 44100;
+static const uint32_t PLAYING_SWITCH_GAP_MS = 10000;
 static const FadeTiming GOODBYE_TIMING = {.fade_ms = 200, .hold_ms = 100, .rising = false};
 static const char SPLASH_TEXT[] = "EchoPod";
 static const char GOODBYE_TEXT[] = "Goodbye";
@@ -291,10 +295,20 @@ static uint32_t wanted_clock_mhz(void)
 static void use_wanted_clock(void)
 {
     uint32_t wanted = wanted_clock_mhz();
-    if (hal_system_clock_mhz() != wanted) {
-        app.clock_switches++;
-        app.clock_refusals += hal_system_set_clock_mhz(wanted) ? 0 : 1;
+    app.clock_pending = false;
+    if (hal_system_clock_mhz() == wanted) {
+        return;
     }
+    uint32_t now_ms = hal_clock_milliseconds();
+    bool playing = !hal_audio_status().idle;
+    if (playing && app.clock_switched && now_ms - app.clock_switched_ms < PLAYING_SWITCH_GAP_MS) {
+        app.clock_pending = true;
+        return;
+    }
+    app.clock_switched = true;
+    app.clock_switched_ms = now_ms;
+    app.clock_switches++;
+    app.clock_refusals += hal_system_set_clock_mhz(wanted) ? 0 : 1;
 }
 
 AppClockReport app_clock_report(void)
@@ -1113,7 +1127,7 @@ void app_step(void)
         return;
     }
     uint32_t wanted_mhz = wanted_clock_mhz();
-    if (!app.display_on || wanted_mhz != app.wanted_mhz) {
+    if (!app.display_on || app.clock_pending || wanted_mhz != app.wanted_mhz) {
         use_wanted_clock();
     }
     app.wanted_mhz = wanted_mhz;
