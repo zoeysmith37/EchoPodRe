@@ -1,9 +1,11 @@
+#include "app/app.h"
 #include "app_screens.h"
 
 #include <stdbool.h>
 #include <stddef.h>
 
 #include "core/i18n.h"
+#include "core/string_builder.h"
 #include "diagnostics_rows.h"
 #include "diagnostics_values.h"
 #include "hal/power.h"
@@ -49,6 +51,17 @@ static const char *clock_value(const void *context)
 {
     const ClockOption *clock = context;
     diagnostics_clock_text(hal_system_clock_mhz(), clock->failed, clock_text, sizeof clock_text);
+    AppClockReport report = app_clock_report();
+    StringBuilder builder = string_builder_make(clock_text, sizeof clock_text);
+    while (builder.length + 1 < builder.capacity && clock_text[builder.length] != '\0') {
+        builder.length++;
+    }
+    string_builder_append(&builder, " w");
+    string_builder_append_unsigned(&builder, report.wanted_mhz);
+    string_builder_append(&builder, " s");
+    string_builder_append_unsigned(&builder, report.switches);
+    string_builder_append(&builder, " f");
+    string_builder_append_unsigned(&builder, report.refusals);
     return clock_text;
 }
 

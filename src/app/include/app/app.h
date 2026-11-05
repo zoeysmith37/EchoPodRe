@@ -5,7 +5,14 @@
 
 #include "core/frame_stats.h"
 
+typedef struct AppClockReport {
+    uint32_t wanted_mhz;
+    uint32_t switches;
+    uint32_t refusals;
+} AppClockReport;
+
 void app_start(void);
+AppClockReport app_clock_report(void);
 void app_step(void);
 void app_stop(void);
 const FrameStats *app_frame_stats(void);

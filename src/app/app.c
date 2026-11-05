@@ -107,6 +107,8 @@ typedef struct AppState {
     FavoritesStore recent;
     uint32_t recent_track;
     uint32_t wanted_mhz;
+    uint32_t clock_switches;
+    uint32_t clock_refusals;
     SpokenStore spoken;
     CoverCache covers;
     PowerPolicy power;
@@ -275,8 +277,16 @@ static void use_wanted_clock(void)
 {
     uint32_t wanted = wanted_clock_mhz();
     if (hal_system_clock_mhz() != wanted) {
-        hal_system_set_clock_mhz(wanted);
+        app.clock_switches++;
+        app.clock_refusals += hal_system_set_clock_mhz(wanted) ? 0 : 1;
     }
+}
+
+AppClockReport app_clock_report(void)
+{
+    return (AppClockReport){.wanted_mhz = wanted_clock_mhz(),
+                            .switches = app.clock_switches,
+                            .refusals = app.clock_refusals};
 }
 
 static void light_after_first_frame(void)
