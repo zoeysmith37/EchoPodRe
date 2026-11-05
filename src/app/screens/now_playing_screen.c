@@ -16,6 +16,12 @@ enum {
     COVER_TOP = 26,
     COVER_SIDE = 88,
     COVER_GAP = 10,
+    PLACEHOLDER_TILE_ALPHA = 5,
+    PLACEHOLDER_GROOVE_ALPHA = 9,
+    PLACEHOLDER_RIM = 5,
+    PLACEHOLDER_LABEL = 13,
+    PLACEHOLDER_HOLE = 2,
+    PLACEHOLDER_GROOVE_STEP = 3,
     TITLE_TOP = 24,
     ARTIST_TOP = 44,
     ALBUM_TOP = 62,
@@ -463,11 +469,18 @@ static void update(void *context, uint32_t now_ms)
     }
 }
 
-static bool current_cover(const NowPlayingScreen *now_playing, Image *image)
+static CoverState cover_state(const NowPlayingScreen *now_playing, Image *image)
 {
     const CoverCache *covers = now_playing->config.covers;
-    return covers != NULL && now_playing->has_text &&
-           cover_cache_full(covers, now_playing->album_index, image) == COVER_LOADED;
+    if (covers == NULL || !now_playing->has_text) {
+        return COVER_MISSING;
+    }
+    return cover_cache_full(covers, now_playing->album_index, image);
+}
+
+static bool current_cover(const NowPlayingScreen *now_playing, Image *image)
+{
+    return cover_state(now_playing, image) == COVER_LOADED;
 }
 
 static Layout layout_of(const NowPlayingScreen *now_playing)
@@ -512,11 +525,9 @@ static Layout layout_of(const NowPlayingScreen *now_playing)
 
 static int text_right(const NowPlayingScreen *now_playing)
 {
-    Image ignored;
     const Theme *theme = now_playing->config.theme;
     int right = theme->metrics.screen_width - theme->metrics.padding;
-    if (theme_is_portrait(theme) || !current_cover(now_playing, &ignored) ||
-        now_playing_shows_visualiser(now_playing)) {
+    if (theme_is_portrait(theme) || now_playing_shows_visualiser(now_playing)) {
         return right;
     }
     return right - COVER_SIDE - COVER_GAP;
@@ -539,13 +550,56 @@ static Rect column_area(const NowPlayingScreen *now_playing, int top, int height
     return (Rect){left, top, text_right(now_playing) - left, height};
 }
 
+static int whole_root(int square)
+{
+    int root = 0;
+    while ((root + 1) * (root + 1) <= square) {
+        root++;
+    }
+    return root;
+}
+
+static void draw_placeholder(const Theme *theme, Canvas *canvas, Layout layout)
+{
+    int size = layout.cover_size;
+    Color tile =
+        color_blend(theme->colors.background, theme->colors.text_tertiary, PLACEHOLDER_TILE_ALPHA);
+    Color groove = color_blend(theme->colors.background, theme->colors.text_tertiary,
+                               PLACEHOLDER_GROOVE_ALPHA);
+    int disc = size / 2 - PLACEHOLDER_RIM;
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            int radius = whole_root((2 * x + 1 - size) * (2 * x + 1 - size) +
+                                    (2 * y + 1 - size) * (2 * y + 1 - size)) /
+                         2;
+            Color color = tile;
+            if (radius < PLACEHOLDER_HOLE) {
+                color = tile;
+            } else if (radius < PLACEHOLDER_LABEL) {
+                color = theme->colors.value;
+            } else if (radius < disc) {
+                bool ring = radius > PLACEHOLDER_LABEL + 2 && radius < disc - 2 &&
+                            radius % PLACEHOLDER_GROOVE_STEP == 0;
+                color = ring ? groove : theme->colors.background;
+            }
+            canvas_blend_pixel(canvas, (Point){layout.cover_left + x, layout.cover_top + y}, color,
+                               255);
+        }
+    }
+}
+
 static void draw_cover(const NowPlayingScreen *now_playing, Canvas *canvas)
 {
     Image cover;
-    if (!current_cover(now_playing, &cover)) {
+    CoverState state = cover_state(now_playing, &cover);
+    Layout layout = layout_of(now_playing);
+    if (state == COVER_MISSING) {
+        draw_placeholder(now_playing->config.theme, canvas, layout);
         return;
     }
-    Layout layout = layout_of(now_playing);
+    if (state != COVER_LOADED) {
+        return;
+    }
     int size = layout.cover_size;
     image_draw_quad(
         canvas, cover,
