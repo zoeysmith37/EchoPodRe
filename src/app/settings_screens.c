@@ -32,13 +32,10 @@ static const StringId TIMEOUT_OPTIONS[SCREEN_TIMEOUT_OPTION_COUNT] = {
     STR_SETTINGS_NEVER};
 static const char *const BRIGHTNESS_OPTIONS[BRIGHTNESS_LEVEL_COUNT] = {"1", "2", "3", "4", "5",
                                                                        "6", "7", "8", "9", "10"};
-static const StringId ORIENTATION_OPTIONS[ORIENTATION_COUNT] = {
-    STR_SETTINGS_LANDSCAPE, STR_SETTINGS_PORTRAIT, STR_SETTINGS_PORTRAIT_FLIPPED};
 static const StringId ACCENT_OPTIONS[ACCENT_COUNT] = {STR_ACCENT_BLUE,   STR_ACCENT_RED,
                                                       STR_ACCENT_ORANGE, STR_ACCENT_GREEN,
                                                       STR_ACCENT_PURPLE, STR_ACCENT_PINK};
 static const StringId GAIN_OPTIONS[GAIN_LEVEL_COUNT] = {STR_SETTINGS_LOW, STR_SETTINGS_HIGH};
-static const char *const FILTER_OPTIONS[DAC_FILTER_COUNT] = {"1", "2", "3", "4", "5"};
 static const char *const BALANCE_OPTIONS[SETTINGS_BALANCE_STEPS] = {
     "L12", "L11", "L10", "L9", "L8", "L7", "L6", "L5", "L4", "L3",  "L2",  "L1", "0",
     "R1",  "R2",  "R3",  "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12"};
@@ -49,10 +46,7 @@ static const StringId OUTPUT_MESSAGES[OUTPUT_JACK_COUNT] = {
 static const StringId START_OPTIONS[START_SCREEN_COUNT] = {
     STR_SETTINGS_MAIN_MENU, STR_MENU_NOW_PLAYING, STR_MENU_ALBUMS,    STR_MENU_ARTISTS,
     STR_MENU_FAVORITES,     STR_MENU_PLAYLISTS,   STR_MENU_COVER_FLOW};
-static const StringId LANGUAGE_OPTIONS[LANGUAGE_COUNT] = {
-    STR_LANGUAGE_EN, STR_LANGUAGE_ZH, STR_LANGUAGE_JA, STR_LANGUAGE_KO, STR_LANGUAGE_DE,
-    STR_LANGUAGE_FR, STR_LANGUAGE_ES, STR_LANGUAGE_IT, STR_LANGUAGE_PT, STR_LANGUAGE_NL,
-    STR_LANGUAGE_SV, STR_LANGUAGE_DA, STR_LANGUAGE_NO, STR_LANGUAGE_FI};
+static const StringId LANGUAGE_OPTIONS[LANGUAGE_COUNT] = {STR_LANGUAGE_EN, STR_LANGUAGE_JA};
 static const StringId USB_MODE_OPTIONS[USB_MODE_COUNT] = {STR_SETTINGS_STORAGE, STR_SETTINGS_DAC};
 static const StringId USB_MODE_MESSAGES[USB_MODE_COUNT] = {STR_SETTINGS_USB_DRIVES,
                                                            STR_SETTINGS_USB_SOUND};
@@ -167,17 +161,6 @@ static void choose_brightness(void *context, int index)
     apply_and_save(context);
 }
 
-static int current_orientation(const void *context)
-{
-    return (int)settings_of(context)->orientation;
-}
-
-static void choose_orientation(void *context, int index)
-{
-    editable_settings(context)->orientation = (Orientation)index;
-    save(context);
-}
-
 static int current_accent(const void *context)
 {
     return (int)settings_of(context)->accent;
@@ -197,17 +180,6 @@ static int current_gain(const void *context)
 static void choose_gain(void *context, int index)
 {
     editable_settings(context)->gain = (GainLevel)index;
-    apply_and_save(context);
-}
-
-static int current_filter(const void *context)
-{
-    return settings_of(context)->filter;
-}
-
-static void choose_filter(void *context, int index)
-{
-    editable_settings(context)->filter = (uint8_t)index;
     apply_and_save(context);
 }
 
@@ -308,12 +280,8 @@ static const SettingChoice CHOICES[SETTINGS_CHOICE_COUNT] = {
      current_timeout, choose_timeout, NULL},
     {STR_SETTINGS_BRIGHTNESS, NULL, BRIGHTNESS_OPTIONS, BRIGHTNESS_LEVEL_COUNT, current_brightness,
      choose_brightness, NULL},
-    {STR_SETTINGS_ORIENTATION, ORIENTATION_OPTIONS, NULL, ORIENTATION_COUNT, current_orientation,
-     choose_orientation, NULL},
     {STR_SETTINGS_ACCENT, ACCENT_OPTIONS, NULL, ACCENT_COUNT, current_accent, choose_accent, NULL},
     {STR_SETTINGS_GAIN, GAIN_OPTIONS, NULL, GAIN_LEVEL_COUNT, current_gain, choose_gain, NULL},
-    {STR_SETTINGS_FILTER, NULL, FILTER_OPTIONS, DAC_FILTER_COUNT, current_filter, choose_filter,
-     NULL},
     {STR_SETTINGS_BALANCE, NULL, BALANCE_OPTIONS, SETTINGS_BALANCE_STEPS, current_balance,
      choose_balance, NULL},
     {STR_SETTINGS_OUTPUT, OUTPUT_OPTIONS, NULL, OUTPUT_JACK_COUNT, current_output, choose_output,

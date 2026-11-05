@@ -144,15 +144,10 @@ With the screen off, ▶‖ still pauses and resumes, a tap of vol± changes the
 
 In Cover Flow (Music → Cover Flow), the tile before the first album, with a shuffle mark for a cover, is **Random album**: press ▶ on it to play a random album from its first track.
 
-## Portrait mode
-
-Settings → Orientation has Landscape, Portrait and Portrait, flipped. The screen turns as soon as you pick, and the player starts the same way next time. Pick whichever portrait way round puts the buttons where you like them.
-
-In portrait, Home shows the album art under the menu, Now Playing puts the cover above the track, Cover Flow scrolls albums from top to bottom, and the Custom EQ shows its bands as rows. The volume rocker turns with the screen, so the button on top moves up through lists. In Portrait (not flipped) that same button also turns the volume down.
 
 ## Language
 
-Settings → Language lists English, 简体中文, 日本語, 한국어, Deutsch, Français, Español, Italiano, Português, Nederlands, Svenska, Dansk, Norsk and Suomi. Pick one and the player says "Restart to apply"; hold Power to turn it off and on again, and every menu, setting and message uses that language. Song, artist and album names are never translated. Japanese, Chinese and Korean draw in a pixel font to match the rest of the interface. If Japanese, Chinese or Korean titles from older versions lost their last character, rescan the library (Settings → Rescan library).
+Settings → Language offers English and 日本語. Pick one and the player says "Restart to apply"; hold Power to turn it off and on again. Song, artist and album names are never translated, and Chinese, Korean and other titles still display.
 
 The translations were not checked by native speakers, and a few long texts may be cut short on the small screen. Folder names stay as they are: audiobooks and podcasts still go in folders named `Audiobooks` and `Podcasts`.
 
@@ -166,7 +161,6 @@ With the equalizer on, ReplayGain also gives back the level the equalizer's prea
 
 Open it from Settings → Equalizer.
 
-- **AutoEQ:** the last row of the preset list, **Load AutoEQ file**, reads a headphone correction from the top of the card and puts it in Custom. Save the file from the AutoEQ website as `AutoEQ.txt` (or `GraphicEQ.txt`). Both the GraphicEQ list and the parametric `Fc … Gain …` lines work. The curve is sampled at the seven Custom bands and kept within ±12 dB, so it's a rough fit rather than an exact copy; the editor opens so you can tweak it.
 
 - **Presets:** Off, Retro, Bass, Heavy, Pop, Jazz and Unique, the same ones FiiO's firmware has. Moving through the list plays each one, so you can hear them as you go. ↩ or ▶ keeps the one you're on.
 - **Custom:** press ▶ on Custom to open a 7-band equalizer (63 Hz, 160 Hz, 400 Hz, 1 kHz, 2.5 kHz, 6.3 kHz and 16 kHz). Vol+ and Vol− move between the bands. Press ▶ to grab the highlighted band (its column turns blue); Vol+ and Vol− then raise and lower it by 1 dB (hold to keep going), from −12 to +12 dB. Press ▶ or ↩ to let go and pick another band. Hold ▶ to set a band back to 0 dB, and press ↩ with no band grabbed to leave. Changes play straight away; they reach your ears after a fraction of a second, because the player keeps that much music ready ahead.

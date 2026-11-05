@@ -81,16 +81,6 @@ static void a_settings_file_from_before_orientation_loads_in_landscape(void)
     CHECK_EQUAL(ORIENTATION_LANDSCAPE, settings.settings.orientation);
 }
 
-static void the_orientation_is_loaded_again(void)
-{
-    fake_hal_reset();
-    settings_store_load(&settings);
-    settings.settings.orientation = ORIENTATION_PORTRAIT_FLIPPED;
-    CHECK(settings_store_save(&settings));
-    settings_store_load(&settings);
-    CHECK_EQUAL(ORIENTATION_PORTRAIT_FLIPPED, settings.settings.orientation);
-}
-
 static void hardware_settings_reach_the_hal(void)
 {
     fake_hal_reset();
@@ -149,7 +139,6 @@ int main(void)
         TEST_CASE(unchanged_settings_are_not_written_again),
         TEST_CASE(a_corrupted_settings_file_falls_back_to_the_defaults),
         TEST_CASE(a_settings_file_from_before_orientation_loads_in_landscape),
-        TEST_CASE(the_orientation_is_loaded_again),
         TEST_CASE(hardware_settings_reach_the_hal),
         TEST_CASE(toggling_an_album_adds_it_and_saves),
         TEST_CASE(favorites_are_loaded_again),

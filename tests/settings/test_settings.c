@@ -30,7 +30,7 @@ static Settings custom_settings(void)
     settings.usb_mode = USB_MODE_DAC;
     settings.dac_volume = 37;
     settings.orientation = ORIENTATION_PORTRAIT_FLIPPED;
-    settings.language = LANGUAGE_KOREAN;
+    settings.language = LANGUAGE_JAPANESE;
     return settings;
 }
 
@@ -152,7 +152,7 @@ static void the_language_is_saved_at_byte_eighteen(void)
     Settings settings = custom_settings();
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
-    CHECK_EQUAL(LANGUAGE_KOREAN, bytes[LANGUAGE_FIELD]);
+    CHECK_EQUAL(2, bytes[LANGUAGE_FIELD]);
 }
 
 static void a_version_five_file_loads_in_english(void)
@@ -163,11 +163,11 @@ static void a_version_five_file_loads_in_english(void)
     settings_encode(&settings, bytes);
     bytes[VERSION_FIELD] = 5;
     bytes[REPLAY_GAIN_FIELD] = 0;
-    bytes[LANGUAGE_FIELD] = LANGUAGE_COUNT;
+    bytes[LANGUAGE_FIELD] = 14;
     rewrite_checksum(bytes);
     CHECK(settings_decode(bytes, sizeof bytes, &decoded));
     CHECK_EQUAL(LANGUAGE_ENGLISH, decoded.language);
-    CHECK_EQUAL(settings.orientation, decoded.orientation);
+    CHECK_EQUAL(ORIENTATION_LANDSCAPE, decoded.orientation);
 }
 
 static void an_unknown_language_is_rejected(void)
@@ -175,7 +175,7 @@ static void an_unknown_language_is_rejected(void)
     Settings settings = custom_settings();
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
-    bytes[LANGUAGE_FIELD] = LANGUAGE_COUNT;
+    bytes[LANGUAGE_FIELD] = 14;
     rewrite_checksum(bytes);
     CHECK(!settings_decode(bytes, sizeof bytes, &settings));
 }
@@ -276,7 +276,7 @@ static void the_accent_shares_byte_seventeen_with_the_orientation(void)
     Settings decoded;
     CHECK(settings_decode(bytes, sizeof bytes, &decoded));
     CHECK_EQUAL(4, decoded.accent);
-    CHECK_EQUAL(ORIENTATION_PORTRAIT_FLIPPED, decoded.orientation);
+    CHECK_EQUAL(ORIENTATION_LANDSCAPE, decoded.orientation);
 }
 
 static void a_version_seven_file_loads_with_the_first_accent(void)
@@ -290,7 +290,7 @@ static void a_version_seven_file_loads_with_the_first_accent(void)
     Settings decoded;
     CHECK(settings_decode(bytes, sizeof bytes, &decoded));
     CHECK_EQUAL(0, decoded.accent);
-    CHECK_EQUAL(ORIENTATION_PORTRAIT_FLIPPED, decoded.orientation);
+    CHECK_EQUAL(ORIENTATION_LANDSCAPE, decoded.orientation);
 }
 
 static void the_visualiser_takes_the_top_bit_of_byte_seventeen(void)
@@ -359,7 +359,7 @@ static void a_version_six_file_loads_with_the_first_filter_and_centred_balance(v
     CHECK(settings_decode(bytes, sizeof bytes, &decoded));
     CHECK_EQUAL(0, decoded.filter);
     CHECK_EQUAL(SETTINGS_BALANCE_CENTER, decoded.balance);
-    CHECK_EQUAL(LANGUAGE_KOREAN, decoded.language);
+    CHECK_EQUAL(LANGUAGE_JAPANESE, decoded.language);
 }
 
 static void an_unknown_filter_or_balance_is_rejected(void)
@@ -410,7 +410,7 @@ static void settings_survive_a_round_trip(void)
     CHECK_EQUAL(original.auto_off, decoded.auto_off);
     CHECK_EQUAL(original.usb_mode, decoded.usb_mode);
     CHECK_EQUAL(original.dac_volume, decoded.dac_volume);
-    CHECK_EQUAL(original.orientation, decoded.orientation);
+    CHECK_EQUAL(ORIENTATION_LANDSCAPE, decoded.orientation);
     CHECK_EQUAL(original.language, decoded.language);
 }
 

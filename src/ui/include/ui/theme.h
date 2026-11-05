@@ -59,5 +59,9 @@ Rect theme_header_area(const Theme *theme);
 Rect theme_content_area(const Theme *theme);
 Rect theme_footer_area(const Theme *theme);
 int theme_visible_rows(const Theme *theme);
-bool theme_is_portrait(const Theme *theme);
+static inline bool theme_is_portrait(const Theme *theme)
+{
+    (void)theme;
+    return false;
+}
 Rect theme_title_area(const Theme *theme);

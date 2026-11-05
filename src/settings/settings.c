@@ -36,6 +36,8 @@ enum {
     DAC_VOLUME_FIELD = 16,
     ORIENTATION_FIELD = 17,
     LANGUAGE_FIELD = 18,
+    STORED_JAPANESE = 2,
+    STORED_LANGUAGE_LIMIT = 14,
     DAC_FIELD = 19,
     CHECKSUM_FIELD = 20,
     DEFAULT_BRIGHTNESS = 7,
@@ -143,7 +145,7 @@ void settings_encode(const Settings *settings, uint8_t *bytes)
     bytes[ORIENTATION_FIELD] =
         (uint8_t)((settings->visualiser ? VISUALISER_BIT : 0) | settings->accent << ACCENT_SHIFT |
                   (uint8_t)settings->orientation);
-    bytes[LANGUAGE_FIELD] = (uint8_t)settings->language;
+    bytes[LANGUAGE_FIELD] = settings->language == LANGUAGE_JAPANESE ? STORED_JAPANESE : 0;
     bytes[DAC_FIELD] = (uint8_t)(settings->filter << FILTER_SHIFT | settings->balance);
     put_u32(bytes, CHECKSUM_FIELD, checksum_of(bytes));
 }
@@ -177,7 +179,8 @@ static bool values_valid(const uint8_t *bytes)
             : bytes[VERSION_FIELD] < VISUALISER_VERSION
                 ? bytes[ORIENTATION_FIELD] >> ACCENT_SHIFT < ACCENT_COUNT
                 : (bytes[ORIENTATION_FIELD] >> ACCENT_SHIFT & ACCENT_MASK) < ACCENT_COUNT) &&
-           (bytes[VERSION_FIELD] < LANGUAGE_VERSION || bytes[LANGUAGE_FIELD] < LANGUAGE_COUNT) &&
+           (bytes[VERSION_FIELD] < LANGUAGE_VERSION ||
+            bytes[LANGUAGE_FIELD] < STORED_LANGUAGE_LIMIT) &&
            bytes[REPLAY_GAIN_FIELD] < REPLAY_GAIN_MODE_COUNT &&
            (bytes[VERSION_FIELD] < DAC_VERSION ||
             ((bytes[DAC_FIELD] >> FILTER_SHIFT) < DAC_FILTER_COUNT &&
@@ -205,11 +208,11 @@ bool settings_decode(const uint8_t *bytes, uint32_t length, Settings *settings)
         .dac_volume = bytes[VERSION_FIELD] < DAC_VOLUME_VERSION
                           ? (uint8_t)SETTINGS_DEFAULT_DAC_VOLUME
                           : bytes[DAC_VOLUME_FIELD],
-        .orientation = bytes[VERSION_FIELD] < ORIENTATION_VERSION
-                           ? ORIENTATION_LANDSCAPE
-                           : (Orientation)(bytes[ORIENTATION_FIELD] & ORIENTATION_MASK),
-        .language = bytes[VERSION_FIELD] < LANGUAGE_VERSION ? LANGUAGE_ENGLISH
-                                                            : (Language)bytes[LANGUAGE_FIELD],
+        .orientation = ORIENTATION_LANDSCAPE,
+        .language =
+            bytes[VERSION_FIELD] >= LANGUAGE_VERSION && bytes[LANGUAGE_FIELD] == STORED_JAPANESE
+                ? LANGUAGE_JAPANESE
+                : LANGUAGE_ENGLISH,
         .filter = bytes[VERSION_FIELD] < DAC_VERSION ? 0 : bytes[DAC_FIELD] >> FILTER_SHIFT,
         .balance = bytes[VERSION_FIELD] < DAC_VERSION ? SETTINGS_BALANCE_CENTER
                                                       : bytes[DAC_FIELD] & BALANCE_MASK,

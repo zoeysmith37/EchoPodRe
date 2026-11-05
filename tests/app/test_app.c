@@ -39,12 +39,11 @@ enum {
     SETTINGS_SLEEP_INDEX = 4,
     SETTINGS_TIMEOUT_INDEX = 6,
     SETTINGS_BRIGHTNESS_INDEX = 7,
-    SETTINGS_ORIENTATION_INDEX = 8,
-    SETTINGS_ACCENT_INDEX = 9,
-    SETTINGS_GAIN_INDEX = 10,
-    SETTINGS_START_INDEX = 14,
+    SETTINGS_ACCENT_INDEX = 8,
+    SETTINGS_GAIN_INDEX = 9,
+    SETTINGS_START_INDEX = 12,
     SETTINGS_RESCAN_INDEX = 15,
-    SETTINGS_LANGUAGE_INDEX = 17,
+    SETTINGS_LANGUAGE_INDEX = 14,
     MUSIC_COVER_FLOW_INDEX = 0,
     MUSIC_PLAYLISTS_INDEX = 7,
     COVER_CENTER_X = 160,
@@ -575,21 +574,6 @@ static void saved_settings_are_restored_at_start(void)
     CHECK_EQUAL(settings_defaults().brightness + 2, fake_hal_display_brightness());
 }
 
-static Orientation swapping_portrait(void)
-{
-    return rocker_swapped_in(ORIENTATION_PORTRAIT) ? ORIENTATION_PORTRAIT
-                                                   : ORIENTATION_PORTRAIT_FLIPPED;
-}
-
-static void choose_orientation(Orientation orientation)
-{
-    open_setting(SETTINGS_ORIENTATION_INDEX);
-    CHECK(title_is("Orientation"));
-    move_down((int)orientation);
-    tap(KEY_PLAY);
-    CHECK(title_is("Settings"));
-}
-
 static bool row_has_color(int row, Color color)
 {
     int y = DEFAULT_THEME.metrics.header_height + row * DEFAULT_THEME.metrics.row_height +
@@ -614,74 +598,6 @@ static void the_accent_setting_recolours_the_selection_at_once(void)
     CHECK_EQUAL(1, settings.accent);
 }
 
-static void the_orientation_setting_is_saved(void)
-{
-    start_app_with_library();
-    choose_orientation(ORIENTATION_PORTRAIT_FLIPPED);
-    Settings settings;
-    CHECK(saved_settings(&settings));
-    CHECK_EQUAL(ORIENTATION_PORTRAIT_FLIPPED, settings.orientation);
-}
-
-static void a_swapping_portrait_turns_the_rocker_around_in_lists(void)
-{
-    start_app_with_library();
-    choose_orientation(swapping_portrait());
-    tap(KEY_VOLUME_UP);
-    tap(KEY_PLAY);
-    CHECK(title_is("Brightness"));
-    tap(KEY_BACK);
-    tap(KEY_VOLUME_DOWN);
-    tap(KEY_VOLUME_DOWN);
-    tap(KEY_PLAY);
-    CHECK(title_is("Accent"));
-}
-
-static void the_other_portrait_and_landscape_keep_the_rocker(void)
-{
-    start_app_with_library();
-    Orientation keeping = swapping_portrait() == ORIENTATION_PORTRAIT ? ORIENTATION_PORTRAIT_FLIPPED
-                                                                      : ORIENTATION_PORTRAIT;
-    choose_orientation(keeping);
-    tap(KEY_VOLUME_UP);
-    tap(KEY_PLAY);
-    CHECK(title_is("Accent"));
-}
-
-static bool drew_the_bottom_of_a_portrait_screen(void)
-{
-    return fake_hal_pixel(HAL_DISPLAY_SHORT_SIDE / 2, HAL_DISPLAY_LONG_SIDE - 4) ==
-           DEFAULT_THEME.colors.background;
-}
-
-static void choosing_portrait_turns_the_screen(void)
-{
-    start_app_with_library();
-    CHECK_EQUAL(HAL_DISPLAY_LANDSCAPE, fake_hal_display_rotation());
-    choose_orientation(ORIENTATION_PORTRAIT);
-    step();
-    CHECK_EQUAL(HAL_DISPLAY_PORTRAIT, fake_hal_display_rotation());
-    CHECK(drew_the_bottom_of_a_portrait_screen());
-}
-
-static void the_flipped_portrait_turns_the_panel_the_other_way(void)
-{
-    start_app_with_library();
-    choose_orientation(ORIENTATION_PORTRAIT_FLIPPED);
-    step();
-    CHECK_EQUAL(HAL_DISPLAY_PORTRAIT_FLIPPED, fake_hal_display_rotation());
-}
-
-static void the_screen_starts_in_the_saved_orientation(void)
-{
-    start_app_with_library();
-    choose_orientation(ORIENTATION_PORTRAIT);
-    restart_app();
-    step();
-    CHECK_EQUAL(HAL_DISPLAY_PORTRAIT, fake_hal_display_rotation());
-    CHECK(drew_the_bottom_of_a_portrait_screen());
-}
-
 static bool toast_is(const char *expected);
 
 static void the_chosen_language_is_loaded_when_the_app_starts_again(void)
@@ -689,11 +605,11 @@ static void the_chosen_language_is_loaded_when_the_app_starts_again(void)
     start_app_with_library();
     open_setting(SETTINGS_LANGUAGE_INDEX);
     CHECK(title_is("Language"));
-    move_down((int)LANGUAGE_GERMAN);
+    move_down((int)LANGUAGE_JAPANESE);
     tap(KEY_PLAY);
     CHECK(toast_is("Restart to apply"));
     restart_app();
-    CHECK_EQUAL(LANGUAGE_GERMAN, fake_hal_language_requested());
+    CHECK_EQUAL(LANGUAGE_JAPANESE, fake_hal_language_requested());
 }
 
 static void english_is_requested_before_the_saved_language_is_known(void)
@@ -701,32 +617,6 @@ static void english_is_requested_before_the_saved_language_is_known(void)
     start_app_with_library();
     restart_app();
     CHECK_EQUAL(LANGUAGE_ENGLISH, fake_hal_language_requested());
-}
-
-static void choosing_landscape_again_turns_the_screen_back(void)
-{
-    start_app_with_library();
-    Orientation keeping = swapping_portrait() == ORIENTATION_PORTRAIT ? ORIENTATION_PORTRAIT_FLIPPED
-                                                                      : ORIENTATION_PORTRAIT;
-    choose_orientation(keeping);
-    step();
-    tap(KEY_PLAY);
-    CHECK(title_is("Orientation"));
-    move_up((int)keeping);
-    tap(KEY_PLAY);
-    step();
-    CHECK_EQUAL(HAL_DISPLAY_LANDSCAPE, fake_hal_display_rotation());
-    CHECK(title_is("Settings"));
-}
-
-static void the_rocker_stays_turned_around_after_a_restart(void)
-{
-    start_app_with_library();
-    choose_orientation(swapping_portrait());
-    restart_app();
-    tap(KEY_VOLUME_DOWN);
-    tap(KEY_PLAY);
-    CHECK(title_is("Settings"));
 }
 
 static uint16_t scrollbar_probe(void)
@@ -2055,17 +1945,9 @@ int main(void)
         TEST_CASE(the_equalizer_opens_from_settings_and_is_applied),
         TEST_CASE(gain_is_applied),
         TEST_CASE(saved_settings_are_restored_at_start),
-        TEST_CASE(the_orientation_setting_is_saved),
         TEST_CASE(the_accent_setting_recolours_the_selection_at_once),
-        TEST_CASE(a_swapping_portrait_turns_the_rocker_around_in_lists),
-        TEST_CASE(the_other_portrait_and_landscape_keep_the_rocker),
-        TEST_CASE(the_rocker_stays_turned_around_after_a_restart),
-        TEST_CASE(choosing_portrait_turns_the_screen),
-        TEST_CASE(the_flipped_portrait_turns_the_panel_the_other_way),
-        TEST_CASE(the_screen_starts_in_the_saved_orientation),
         TEST_CASE(the_chosen_language_is_loaded_when_the_app_starts_again),
         TEST_CASE(english_is_requested_before_the_saved_language_is_known),
-        TEST_CASE(choosing_landscape_again_turns_the_screen_back),
         TEST_CASE(a_new_screen_slides_in_from_the_right),
         TEST_CASE(going_back_slides_the_screen_out_to_the_right),
         TEST_CASE(waking_draws_a_frame_before_the_backlight_comes_on),

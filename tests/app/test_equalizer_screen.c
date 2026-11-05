@@ -251,48 +251,6 @@ static void an_unchanged_choice_is_not_written_again(void)
     CHECK_EQUAL(writes, fake_hal_write_count());
 }
 
-static Screen *on_autoeq_row(void)
-{
-    Screen *picker = open_picker();
-    for (int step = 0; step < EQUALIZER_PRESET_COUNT; step++) {
-        tap(picker, KEY_VOLUME_UP);
-    }
-    return picker;
-}
-
-static void resting_on_the_autoeq_row_keeps_the_last_preset(void)
-{
-    on_autoeq_row();
-    CHECK_EQUAL(EQUALIZER_PRESET_CUSTOM, store.choice.preset);
-    CHECK_EQUAL(EQUALIZER_PRESET_COUNT, equalizer.list.selected);
-}
-
-static void an_autoeq_file_on_the_card_fills_custom_and_opens_it(void)
-{
-    static const char FILE_TEXT[] = "GraphicEQ: 20 0.0; 63 3.0; 160 -2.0; 400 1.0; 1000 0.0; "
-                                    "2500 -5.0; 6300 4.0; 16000 -1.0";
-    Screen *picker = on_autoeq_row();
-    fake_hal_add_file("/AutoEQ.txt", (const uint8_t *)FILE_TEXT, sizeof FILE_TEXT - 1);
-    ScreenAction action = tap(picker, KEY_PLAY);
-    CHECK_EQUAL(SCREEN_ACTION_PUSH, action.type);
-    CHECK(action.target == &equalizer.editor.screen);
-    CHECK_EQUAL(EQUALIZER_PRESET_CUSTOM, store.choice.preset);
-    const int8_t expected[EQUALIZER_CUSTOM_BANDS] = {3, -2, 1, 0, -5, 4, -1};
-    for (int band = 0; band < EQUALIZER_CUSTOM_BANDS; band++) {
-        CHECK_EQUAL(expected[band], store.choice.custom_gains[band]);
-    }
-}
-
-static void without_a_file_the_import_says_so_and_stays(void)
-{
-    Screen *picker = on_autoeq_row();
-    int8_t before = store.choice.custom_gains[0];
-    ScreenAction action = tap(picker, KEY_PLAY);
-    CHECK_EQUAL(SCREEN_ACTION_NONE, action.type);
-    CHECK(toast.visible);
-    CHECK_EQUAL(before, store.choice.custom_gains[0]);
-}
-
 int main(void)
 {
     static const TestCase cases[] = {
@@ -311,9 +269,6 @@ int main(void)
         TEST_CASE(holding_back_saves_and_goes_home_while_adjusting),
         TEST_CASE(the_saved_choice_comes_back_at_start),
         TEST_CASE(an_unchanged_choice_is_not_written_again),
-        TEST_CASE(resting_on_the_autoeq_row_keeps_the_last_preset),
-        TEST_CASE(an_autoeq_file_on_the_card_fills_custom_and_opens_it),
-        TEST_CASE(without_a_file_the_import_says_so_and_stays),
     };
     return test_run_all(cases, TEST_CASE_COUNT(cases));
 }
