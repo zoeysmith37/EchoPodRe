@@ -7,7 +7,6 @@
 
 HalToneResult dac_path_start(uint32_t sample_rate);
 void dac_path_stop(void);
-bool dac_path_change_rate(uint32_t sample_rate);
 void dac_path_settle(uint32_t microseconds);
 void dac_path_stop_if_up(void);
 void dac_path_set_fade_service(void (*service)(void));

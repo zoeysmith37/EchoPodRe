@@ -508,23 +508,6 @@ HalToneResult dac_path_start(uint32_t sample_rate)
                             I2S_FORMAT_32_BIT_WORDS, I2S_INTERRUPTS_FOR_DMA, false);
 }
 
-bool dac_path_change_rate(uint32_t sample_rate)
-{
-    const AudioRate *rate = rate_of(sample_rate);
-    if (!dac_up || rate == NULL) {
-        return false;
-    }
-    register_write(I2S_XFER, 0);
-    register_write(I2S_DMACR, 0);
-    if (!dac_hold_serial_port(&BUS)) {
-        return false;
-    }
-    start_acodec(rate->acodec);
-    clear_i2s();
-    register_write(I2S_CKR, i2s_clock_register(i2s_divider_rounded(rate->mclk, rate->rate)));
-    return dac_resume_at_rate(&BUS, rate->dac_byte) == DAC_READY;
-}
-
 void dac_path_stop(void)
 {
     stop_audio_path();

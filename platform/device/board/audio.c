@@ -662,17 +662,11 @@ static void change_rate(void)
     if (transferring) {
         dac_path_set_muted(true);
     }
-    bool retuned = false;
-    dac_path_stop_transfer();
-    dmac_stop();
-    if (path_up && !board_bluetooth_settling()) {
-        retuned = dac_path_change_rate(rate);
-        path_rate = retuned ? rate : path_rate;
-    }
-    if (!retuned && path_up) {
+    if (path_up) {
         dac_path_stop();
         path_up = false;
     }
+    dmac_stop();
     transferring = false;
     audio_engine_restart(&engine);
     settle_before_sound = true;

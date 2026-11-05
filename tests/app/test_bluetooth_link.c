@@ -201,11 +201,46 @@ static void a_stalled_pairing_is_reset_and_tried_again(void)
     step(stalled_ms);
     CHECK_EQUAL(1, fake_hal_bluetooth_disconnect_count());
     fake_hal_bluetooth()->pairing = HAL_BLUETOOTH_PAIRING_NONE;
-    step(stalled_ms + BLUETOOTH_LINK_RESET_MS - 1);
+    step(stalled_ms + BLUETOOTH_LINK_WELCOME_MS - 1);
     CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
-    step(stalled_ms + BLUETOOTH_LINK_RESET_MS);
+    step(stalled_ms + BLUETOOTH_LINK_WELCOME_MS);
     CHECK_EQUAL(2, fake_hal_bluetooth_connect_count());
     CHECK(strcmp("Buds", fake_hal_bluetooth_connect_target()->name) == 0);
+}
+
+static void a_stuck_reconnect_is_dropped_so_the_headphones_can_come_back(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    ready();
+    step(START_MS + 100);
+    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_CONNECTING;
+    step(START_MS + 100 + BLUETOOTH_LINK_STUCK_MS - 1);
+    CHECK_EQUAL(0, fake_hal_bluetooth_disconnect_count());
+    uint32_t stuck_ms = START_MS + 100 + BLUETOOTH_LINK_STUCK_MS;
+    step(stuck_ms);
+    CHECK_EQUAL(1, fake_hal_bluetooth_disconnect_count());
+    ready();
+    step(stuck_ms + 1000);
+    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
+    connect_to(&BUDS);
+    step(stuck_ms + 3000);
+    CHECK(link.connected);
+}
+
+static void a_chosen_device_is_not_dropped_while_it_connects(void)
+{
+    fresh();
+    save(true, &BUDS);
+    start();
+    ready();
+    bluetooth_link_choose(&link, 0, START_MS + 50);
+    step(START_MS + 100);
+    fake_hal_bluetooth()->state = HAL_BLUETOOTH_CONNECTING;
+    step(START_MS + 100 + BLUETOOTH_LINK_STUCK_MS + 1000);
+    CHECK_EQUAL(0, fake_hal_bluetooth_disconnect_count());
 }
 
 static void restart_for_search(uint32_t failed_ms)
@@ -753,6 +788,8 @@ int main(void)
         TEST_CASE(a_failed_reconnect_is_retried_later),
         TEST_CASE(a_paired_reply_is_waited_for_without_searching),
         TEST_CASE(a_stalled_pairing_is_reset_and_tried_again),
+        TEST_CASE(a_stuck_reconnect_is_dropped_so_the_headphones_can_come_back),
+        TEST_CASE(a_chosen_device_is_not_dropped_while_it_connects),
         TEST_CASE(nothing_is_retried_while_connecting),
         TEST_CASE(a_search_and_a_reconnect_take_turns),
         TEST_CASE(the_first_search_after_power_on_needs_no_restart),
