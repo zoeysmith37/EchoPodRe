@@ -103,7 +103,7 @@ static void count_wall(Core1Stream *stream)
     stream->last_tick = now;
     if (stream->wall_ticks >= stream->load_window) {
         uint64_t share = (uint64_t)stream->busy_ticks * 100u / stream->wall_ticks;
-        stream->region.control->load_percent = (uint32_t)share;
+        stream->region.control->load_percent = share < 100u ? (uint32_t)share : 100u;
         stream->busy_ticks = 0;
         stream->wall_ticks = 0;
     }
