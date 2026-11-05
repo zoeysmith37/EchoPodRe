@@ -22,18 +22,13 @@
 #include "hal/system.h"
 #include "sound/replay_gain.h"
 #include "sound/replay_tags.h"
-#include "usb_session.h"
 
 enum {
     RING_BLOCKS = 7,
     BLOCK_WORDS = 4000,
     RING_WORDS = RING_BLOCKS * BLOCK_WORDS,
     WORDS_PER_FRAME = 2,
-    WORD_BYTES = 4,
     RING_FRAMES = RING_WORDS / WORDS_PER_FRAME,
-    EXTRA_BLOCKS = 2,
-    EXTRA_WORDS = EXTRA_BLOCKS * BLOCK_WORDS,
-    MUSIC_WORDS = RING_WORDS + EXTRA_WORDS,
     PEEK_SHIFT = 17,
     PREFILL_DIVISOR = 10,
     PREFILL_TIMEOUT_MS = 1000,
@@ -81,7 +76,7 @@ static EqualizerCurve equalizer_curve;
 static HalReplayGain replay_mode;
 
 static uint32_t track_gain_for(void *context, const char *path, uint32_t rate);
-static DmaItem items[RING_BLOCKS + EXTRA_BLOCKS];
+static DmaItem items[RING_BLOCKS];
 static HalFile file;
 static bool engine_ready;
 static bool path_up;
@@ -313,8 +308,6 @@ static void ensure_engine(void)
     audio_engine_init(&engine, (AudioEngineConfig){.source = source,
                                                    .ring = ring(),
                                                    .ring_words = RING_WORDS,
-                                                   .extra = usb_session_scratch(),
-                                                   .extra_words = EXTRA_WORDS,
                                                    .track_gain = track_gain_for});
     audio_engine_set_equalizer(&engine, &equalizer_curve);
     engine_ready = true;
@@ -332,33 +325,14 @@ static uint32_t ring_address(void)
     return (uint32_t)(uintptr_t)music_ring;
 }
 
-static uint32_t extra_address(void)
-{
-    return (uint32_t)(uintptr_t)usb_session_scratch();
-}
-
-static uint32_t ring_position(void)
-{
-    uint32_t source = dmac_source();
-    if (ring_words > RING_WORDS && source >= extra_address()) {
-        return RING_WORDS + dma_loop_position(source, extra_address(), ring_words - RING_WORDS);
-    }
-    return dma_loop_position(source, ring_address(), RING_WORDS);
-}
-
-static uint32_t *ring_frame(uint32_t frame)
-{
-    return frame < RING_FRAMES ? &music_ring[WORDS_PER_FRAME * frame]
-                               : &usb_session_scratch()[WORDS_PER_FRAME * (frame - RING_FRAMES)];
-}
-
 static void update_consumed(void)
 {
     if (!transferring) {
         return;
     }
     uint32_t frames = ring_words / WORDS_PER_FRAME;
-    uint32_t position = ring_position() / WORDS_PER_FRAME;
+    uint32_t position =
+        dma_loop_position(dmac_source(), ring_address(), ring_words) / WORDS_PER_FRAME;
     uint32_t moved = (position + frames - last_position) % frames;
     uint32_t now_us = hal_clock_microseconds();
     if (engine.state == AUDIO_ENGINE_PLAYING) {
@@ -425,13 +399,8 @@ static bool start_transfer(uint32_t words, bool audible)
     last_position = 0;
     positioned_us = hal_clock_microseconds();
     uint32_t blocks = words / BLOCK_WORDS;
-    if (!dma_ring_items(items, blocks, ring_address(), BLOCK_WORDS, (uint32_t)(uintptr_t)items)) {
-        return false;
-    }
-    for (uint32_t block = RING_BLOCKS; block < blocks; block++) {
-        items[block].source = extra_address() + (block - RING_BLOCKS) * BLOCK_WORDS * WORD_BYTES;
-    }
-    if (!dmac_start_loop(&items[0])) {
+    if (!dma_ring_items(items, blocks, ring_address(), BLOCK_WORDS, (uint32_t)(uintptr_t)items) ||
+        !dmac_start_loop(&items[0])) {
         return false;
     }
     dac_path_start_transfer();
@@ -462,7 +431,7 @@ static bool start_output(bool audible)
     stats = (HalAudioStats){0};
     output_started_us = hal_clock_microseconds();
     stopped_waiting = false;
-    return start_transfer(MUSIC_WORDS, audible);
+    return start_transfer(RING_WORDS, audible);
 }
 
 static void stop_tone(void)
@@ -482,10 +451,8 @@ static void ensure_audio_clock(void)
 
 static void clear_ring(void)
 {
-    for (uint32_t frame = 0; frame < MUSIC_WORDS / WORDS_PER_FRAME; frame++) {
-        uint32_t *words = ring_frame(frame);
-        words[0] = 0;
-        words[1] = 0;
+    for (uint32_t index = 0; index < RING_WORDS; index++) {
+        music_ring[index] = 0;
     }
 }
 
@@ -601,12 +568,12 @@ bool hal_audio_peek(int16_t *mono, uint32_t count)
     if (!transferring || tone_active || count == 0 || count > frames) {
         return false;
     }
-    uint32_t position = ring_position() / WORDS_PER_FRAME;
+    uint32_t position =
+        dma_loop_position(dmac_source(), ring_address(), ring_words) / WORDS_PER_FRAME;
     uint32_t frame = (position + frames - count) % frames;
     for (uint32_t index = 0; index < count; index++) {
-        const uint32_t *words = ring_frame(frame);
-        int32_t left = (int32_t)words[0];
-        int32_t right = (int32_t)words[1];
+        int32_t left = (int32_t)music_ring[WORDS_PER_FRAME * frame];
+        int32_t right = (int32_t)music_ring[WORDS_PER_FRAME * frame + 1];
         mono[index] = (int16_t)((left >> PEEK_SHIFT) + (right >> PEEK_SHIFT));
         frame = frame + 1 == frames ? 0 : frame + 1;
     }
@@ -910,7 +877,7 @@ HalDmaToneStatus hal_audio_dma_tone_status(void)
     if (!tone_active) {
         return (HalDmaToneStatus){.running = false, .position = 0};
     }
-    uint32_t position = ring_position();
+    uint32_t position = dma_loop_position(dmac_source(), ring_address(), ring_words);
     return (HalDmaToneStatus){.running = dmac_running(), .position = position};
 }
 

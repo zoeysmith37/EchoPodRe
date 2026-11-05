@@ -240,14 +240,7 @@ static int32_t to_output(int32_t sample, int bits, uint32_t gain)
 
 static uint32_t ring_frames(const AudioEngine *engine)
 {
-    return (engine->config.ring_words + engine->config.extra_words) / WORDS_PER_FRAME;
-}
-
-static uint32_t *frame_words(const AudioEngine *engine, uint32_t slot)
-{
-    uint32_t first = engine->config.ring_words / WORDS_PER_FRAME;
-    return slot < first ? &engine->config.ring[WORDS_PER_FRAME * slot]
-                        : &engine->config.extra[WORDS_PER_FRAME * (slot - first)];
+    return engine->config.ring_words / WORDS_PER_FRAME;
 }
 
 static uint32_t free_space(const AudioEngine *engine)
@@ -262,7 +255,8 @@ static uint32_t output_word(int32_t sample)
 
 static void write_frame(AudioEngine *engine, int32_t left, int32_t right)
 {
-    uint32_t *slot = frame_words(engine, engine->produced % ring_frames(engine));
+    uint32_t *slot =
+        &engine->config.ring[WORDS_PER_FRAME * (engine->produced % ring_frames(engine))];
     slot[0] = output_word(left);
     slot[1] = output_word(right);
     engine->produced++;
@@ -307,7 +301,7 @@ static void write_chunk(AudioEngine *engine, const int32_t *chunk, uint32_t coun
     uint32_t frames = ring_frames(engine);
     uint32_t slot = engine->produced % frames;
     for (uint32_t index = 0; index < count; index++) {
-        uint32_t *words = frame_words(engine, slot);
+        uint32_t *words = &engine->config.ring[WORDS_PER_FRAME * slot];
         words[0] = output_word(chunk[WORDS_PER_FRAME * index]);
         words[1] = output_word(chunk[WORDS_PER_FRAME * index + 1]);
         slot = slot + 1 == frames ? 0 : slot + 1;
@@ -438,7 +432,7 @@ static void quiet_ahead(AudioEngine *engine)
     uint32_t from =
         (int32_t)(engine->quiet_to - engine->produced) > 0 ? engine->quiet_to : engine->produced;
     for (uint32_t frame = from; (int32_t)(target - frame) > 0; frame++) {
-        uint32_t *slot = frame_words(engine, frame % frames);
+        uint32_t *slot = &engine->config.ring[WORDS_PER_FRAME * (frame % frames)];
         slot[0] = 0;
         slot[1] = 0;
     }

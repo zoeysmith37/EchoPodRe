@@ -974,7 +974,6 @@ static void explain_refusals(uint32_t now_ms)
 static void run_rescan(void)
 {
     app_show_notice(i18n_text(STR_RESCAN_TITLE), i18n_text(STR_RESCAN_STARTING));
-    app_release_audio();
     RescanProgress progress = {show_rescan_progress, show_cover_progress};
     RescanOutcome outcome = library_rescan_run(progress);
     static char message[MESSAGE_TEXT_CAPACITY];

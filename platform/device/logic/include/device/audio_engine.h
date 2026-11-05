@@ -61,8 +61,6 @@ typedef struct AudioEngineConfig {
     AudioSource source;
     uint32_t *ring;
     uint32_t ring_words;
-    uint32_t *extra;
-    uint32_t extra_words;
     uint32_t (*track_gain)(void *context, const char *path, uint32_t rate);
     void *track_gain_context;
 } AudioEngineConfig;
