@@ -233,3 +233,8 @@ bool usb_session_card_changed(void)
 {
     return msc_stats(&msc).lun_sectors_written[CARD_LUN] > 0;
 }
+
+uint32_t *usb_session_scratch(void)
+{
+    return write_buffer;
+}

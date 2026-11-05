@@ -9,6 +9,7 @@
 #include "device/fat.h"
 #include "device/updater.h"
 #include "emmc.h"
+#include "usb_session.h"
 
 enum {
     MESSAGE_CAPACITY = 128,
@@ -120,6 +121,8 @@ void update_after_usb(void)
         return;
     }
     UpdateFile update = {read_update, file.size, NULL};
+    uint32_t *scratch = usb_session_scratch();
+    updater_use_buffers(scratch, scratch + UPDATER_CHUNK_BYTES / sizeof *scratch);
     const char *name = update_path + 1;
     char text[MESSAGE_CAPACITY];
     StringBuilder builder = string_builder_make(text, sizeof text);

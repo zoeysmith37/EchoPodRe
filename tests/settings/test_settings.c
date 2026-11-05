@@ -4,6 +4,7 @@
 
 enum {
     VERSION_FIELD = 4,
+    REPLAY_GAIN_FIELD = 5,
     BRIGHTNESS_FIELD = 6,
     AUTO_OFF_FIELD = 14,
     USB_MODE_FIELD = 15,
@@ -72,6 +73,7 @@ static void a_version_one_file_keeps_its_values_and_gets_the_default_auto_off(vo
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
     bytes[VERSION_FIELD] = 1;
+    bytes[REPLAY_GAIN_FIELD] = 0;
     bytes[AUTO_OFF_FIELD] = 0;
     rewrite_checksum(bytes);
     Settings decoded;
@@ -87,6 +89,7 @@ static void a_version_two_file_keeps_its_auto_off_and_uses_usb_storage(void)
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
     bytes[VERSION_FIELD] = 2;
+    bytes[REPLAY_GAIN_FIELD] = 0;
     bytes[USB_MODE_FIELD] = 0;
     rewrite_checksum(bytes);
     Settings decoded;
@@ -100,7 +103,7 @@ static void the_usb_mode_and_dac_volume_are_saved_at_bytes_fifteen_and_sixteen(v
     Settings settings = custom_settings();
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
-    CHECK_EQUAL(9, bytes[VERSION_FIELD]);
+    CHECK_EQUAL(10, bytes[VERSION_FIELD]);
     CHECK_EQUAL(USB_MODE_DAC, bytes[USB_MODE_FIELD]);
     CHECK_EQUAL(37, bytes[DAC_VOLUME_FIELD]);
 }
@@ -119,6 +122,7 @@ static void a_version_four_file_keeps_its_values_and_loads_in_landscape(void)
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
     bytes[VERSION_FIELD] = 4;
+    bytes[REPLAY_GAIN_FIELD] = 0;
     bytes[ORIENTATION_FIELD] = 0;
     rewrite_checksum(bytes);
     Settings decoded;
@@ -135,6 +139,7 @@ static void a_version_four_file_ignores_whatever_sits_in_the_orientation_byte(vo
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
     bytes[VERSION_FIELD] = 4;
+    bytes[REPLAY_GAIN_FIELD] = 0;
     bytes[ORIENTATION_FIELD] = ORIENTATION_PORTRAIT;
     rewrite_checksum(bytes);
     Settings decoded;
@@ -157,6 +162,7 @@ static void a_version_five_file_loads_in_english(void)
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
     bytes[VERSION_FIELD] = 5;
+    bytes[REPLAY_GAIN_FIELD] = 0;
     bytes[LANGUAGE_FIELD] = LANGUAGE_COUNT;
     rewrite_checksum(bytes);
     CHECK(settings_decode(bytes, sizeof bytes, &decoded));
@@ -190,6 +196,7 @@ static void a_version_three_file_keeps_its_usb_mode_and_gets_the_default_dac_vol
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
     bytes[VERSION_FIELD] = 3;
+    bytes[REPLAY_GAIN_FIELD] = 0;
     bytes[DAC_VOLUME_FIELD] = 0;
     rewrite_checksum(bytes);
     Settings decoded;
@@ -218,12 +225,43 @@ static void an_unknown_usb_mode_is_rejected(void)
     CHECK(!settings_decode(bytes, sizeof bytes, &settings));
 }
 
+static void replay_gain_is_saved_at_byte_five(void)
+{
+    Settings settings = custom_settings();
+    settings.replay_gain = REPLAY_GAIN_TRACK;
+    uint8_t bytes[SETTINGS_FILE_SIZE];
+    settings_encode(&settings, bytes);
+    CHECK_EQUAL(REPLAY_GAIN_TRACK, bytes[REPLAY_GAIN_FIELD]);
+    Settings decoded;
+    CHECK(settings_decode(bytes, sizeof bytes, &decoded));
+    CHECK_EQUAL(REPLAY_GAIN_TRACK, decoded.replay_gain);
+    bytes[REPLAY_GAIN_FIELD] = REPLAY_GAIN_MODE_COUNT;
+    rewrite_checksum(bytes);
+    CHECK(!settings_decode(bytes, sizeof bytes, &decoded));
+}
+
+static void a_file_from_before_replay_gain_turns_it_on_for_albums(void)
+{
+    Settings settings = custom_settings();
+    uint8_t bytes[SETTINGS_FILE_SIZE];
+    settings_encode(&settings, bytes);
+    bytes[VERSION_FIELD] = 9;
+    bytes[REPLAY_GAIN_FIELD] = 0;
+    rewrite_checksum(bytes);
+    Settings decoded;
+    CHECK(settings_decode(bytes, sizeof bytes, &decoded));
+    CHECK_EQUAL(REPLAY_GAIN_ALBUM, decoded.replay_gain);
+    bytes[REPLAY_GAIN_FIELD] = 1;
+    rewrite_checksum(bytes);
+    CHECK(!settings_decode(bytes, sizeof bytes, &decoded));
+}
+
 static void a_newer_version_is_rejected(void)
 {
     Settings settings = custom_settings();
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
-    bytes[VERSION_FIELD] = 10;
+    bytes[VERSION_FIELD] = 11;
     rewrite_checksum(bytes);
     CHECK(!settings_decode(bytes, sizeof bytes, &settings));
 }
@@ -247,6 +285,7 @@ static void a_version_seven_file_loads_with_the_first_accent(void)
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
     bytes[VERSION_FIELD] = 7;
+    bytes[REPLAY_GAIN_FIELD] = 0;
     rewrite_checksum(bytes);
     Settings decoded;
     CHECK(settings_decode(bytes, sizeof bytes, &decoded));
@@ -275,6 +314,7 @@ static void a_version_eight_file_shows_the_cover(void)
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
     bytes[VERSION_FIELD] = 8;
+    bytes[REPLAY_GAIN_FIELD] = 0;
     rewrite_checksum(bytes);
     Settings decoded;
     CHECK(settings_decode(bytes, sizeof bytes, &decoded));
@@ -312,6 +352,7 @@ static void a_version_six_file_loads_with_the_first_filter_and_centred_balance(v
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&settings, bytes);
     bytes[VERSION_FIELD] = 6;
+    bytes[REPLAY_GAIN_FIELD] = 0;
     bytes[19] = 0;
     rewrite_checksum(bytes);
     Settings decoded;
@@ -416,6 +457,8 @@ int main(void)
         TEST_CASE(a_version_five_file_loads_in_english),
         TEST_CASE(an_unknown_language_is_rejected),
         TEST_CASE(an_unknown_orientation_is_rejected),
+        TEST_CASE(replay_gain_is_saved_at_byte_five),
+        TEST_CASE(a_file_from_before_replay_gain_turns_it_on_for_albums),
         TEST_CASE(a_newer_version_is_rejected),
         TEST_CASE(the_accent_shares_byte_seventeen_with_the_orientation),
         TEST_CASE(a_version_seven_file_loads_with_the_first_accent),

@@ -170,8 +170,12 @@ static UpdateProgress progress(void)
     return (UpdateProgress){report, NULL};
 }
 
+static uint32_t source_words[UPDATER_CHUNK_BYTES / 4];
+static uint32_t target_words[UPDATER_CHUNK_BYTES / 4];
+
 static void reset(uint8_t *image, uint32_t size)
 {
+    updater_use_buffers(source_words, target_words);
     free(storage.sectors);
     free(file.bytes);
     memset(&storage, 0, sizeof storage);

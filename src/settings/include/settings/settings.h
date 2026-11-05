@@ -31,6 +31,13 @@ typedef enum UsbMode {
     USB_MODE_DAC
 } UsbMode;
 
+typedef enum ReplayGainMode {
+    REPLAY_GAIN_OFF,
+    REPLAY_GAIN_TRACK,
+    REPLAY_GAIN_ALBUM,
+    REPLAY_GAIN_MODE_COUNT
+} ReplayGainMode;
+
 typedef enum Language {
     LANGUAGE_ENGLISH,
     LANGUAGE_CHINESE,
@@ -93,6 +100,7 @@ typedef struct Settings {
     uint8_t balance;
     uint8_t accent;
     bool visualiser;
+    ReplayGainMode replay_gain;
 } Settings;
 
 Settings settings_defaults(void);

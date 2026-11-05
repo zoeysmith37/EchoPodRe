@@ -129,6 +129,7 @@ typedef struct FakeHal {
     WallTime wall_time;
     bool wall_present;
     int wall_reads;
+    HalReplayGain replay_gain;
 } FakeHal;
 
 static FakeHal fake;
@@ -518,6 +519,16 @@ int hal_audio_volume_half_db(void)
 void hal_audio_set_gain(HalAudioGain gain)
 {
     fake.audio.gain = gain;
+}
+
+void hal_audio_set_replay_gain(HalReplayGain mode)
+{
+    fake.replay_gain = mode;
+}
+
+HalReplayGain fake_hal_replay_gain(void)
+{
+    return fake.replay_gain;
 }
 
 void hal_audio_set_filter(uint8_t filter)

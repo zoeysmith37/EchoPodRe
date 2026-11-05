@@ -68,6 +68,7 @@ static void a_settings_file_from_before_orientation_loads_in_landscape(void)
     uint8_t bytes[SETTINGS_FILE_SIZE];
     settings_encode(&older, bytes);
     bytes[VERSION_FIELD] = 4;
+    bytes[VERSION_FIELD + 1] = 0;
     bytes[ORIENTATION_FIELD] = 0;
     uint32_t checksum = hash_update(HASH_START, bytes, CHECKSUM_FIELD);
     for (int index = 0; index < 4; index++) {

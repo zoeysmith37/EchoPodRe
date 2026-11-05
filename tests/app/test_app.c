@@ -1724,6 +1724,12 @@ static void the_title_bar_clock_reads_the_chip_once_a_minute(void)
     CHECK(fake_hal_wall_clock_reads() > reads);
 }
 
+static void replay_gain_starts_on_for_albums(void)
+{
+    start_app_with_library();
+    CHECK_EQUAL(HAL_REPLAY_GAIN_ALBUM, fake_hal_replay_gain());
+}
+
 static void the_visualiser_rests_while_the_screen_is_off(void)
 {
     start_app_with_library();
@@ -2034,6 +2040,7 @@ int main(void)
         TEST_CASE(now_playing_shows_the_album_cover),
         TEST_CASE(holding_menu_on_now_playing_switches_to_the_visualiser),
         TEST_CASE(the_title_bar_clock_reads_the_chip_once_a_minute),
+        TEST_CASE(replay_gain_starts_on_for_albums),
         TEST_CASE(the_visualiser_rests_while_the_screen_is_off),
         TEST_CASE(now_playing_without_a_cover_keeps_the_text_layout),
         TEST_CASE(now_playing_keys_control_the_player),

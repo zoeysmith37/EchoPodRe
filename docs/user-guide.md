@@ -156,6 +156,12 @@ Settings → Language lists English, 简体中文, 日本語, 한국어, Deutsch
 
 The translations were not checked by native speakers, and a few long texts may be cut short on the small screen. Folder names stay as they are: audiobooks and podcasts still go in folders named `Audiobooks` and `Podcasts`.
 
+## ReplayGain
+
+Settings → ReplayGain: **Album** (the default), **Track** or **Off**. The player reads the `REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN` and peak tags that foobar2000, MusicBrainz Picard, rsgain and similar tools write, from FLAC, MP3 (ID3v2 or APEv2), M4A/ALAC/AAC and Ogg files. Album keeps the loudness differences within an album, so it's the right choice for gapless albums; if a track has only one of the two gains, that one is used. A track can be turned up by at most 6 dB, and never so far that its peak would clip. Tracks without tags play as they are.
+
+With the equalizer on, ReplayGain also gives back the level the equalizer's preamp takes away, as far as the track's peak allows, so boosted bands really come out louder instead of everything else getting quieter.
+
 ## Equalizer
 
 Open it from Settings → Equalizer.

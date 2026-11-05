@@ -20,6 +20,8 @@
 #include "hal/clock.h"
 #include "hal/storage.h"
 #include "hal/system.h"
+#include "sound/replay_gain.h"
+#include "sound/replay_tags.h"
 
 enum {
     RING_BLOCKS = 7,
@@ -31,6 +33,7 @@ enum {
     PREFILL_DIVISOR = 10,
     PREFILL_TIMEOUT_MS = 1000,
     RATE_SETTLE_US = 40000,
+    HUNDREDTHS_PER_DB = 100,
     FILL_BUDGET_BYTES = 8192,
     IDLE_SHUTDOWN_MS = 3000,
     AUDIO_CLOCK_MHZ = 200,
@@ -67,6 +70,9 @@ static bool paused_before_clock_change;
 static uint32_t position_before_clock_change;
 static AudioEngine engine;
 static EqualizerCurve equalizer_curve;
+static HalReplayGain replay_mode;
+
+static uint32_t track_gain_for(void *context, const char *path, uint32_t rate);
 static DmaItem items[RING_BLOCKS];
 static HalFile file;
 static bool engine_ready;
@@ -286,8 +292,10 @@ static void ensure_engine(void)
     core1_source_init(&core1_source, core1_region(), files, &decoding.flac, FILL_BUDGET_BYTES);
     wav_source_init(&wav_source, files, &decoding.wav);
     AudioSource source = {open_chosen, next_chosen, release_chosen, close_chosen, NULL};
-    audio_engine_init(
-        &engine, (AudioEngineConfig){.source = source, .ring = ring(), .ring_words = RING_WORDS});
+    audio_engine_init(&engine, (AudioEngineConfig){.source = source,
+                                                   .ring = ring(),
+                                                   .ring_words = RING_WORDS,
+                                                   .track_gain = track_gain_for});
     audio_engine_set_equalizer(&engine, &equalizer_curve);
     engine_ready = true;
 }
@@ -582,6 +590,36 @@ void hal_audio_set_output(HalAudioOutput output)
 {
     output_setting = output;
     apply_volume();
+}
+
+void hal_audio_set_replay_gain(HalReplayGain mode)
+{
+    replay_mode = mode;
+}
+
+static bool read_tag_file(void *context, uint32_t offset, void *buffer, uint32_t length)
+{
+    return hal_file_read(*(const HalFile *)context, offset, buffer, length);
+}
+
+static uint32_t track_gain_for(void *context, const char *path, uint32_t rate)
+{
+    (void)context;
+    HalFile tags_file;
+    if (replay_mode == HAL_REPLAY_GAIN_OFF || !hal_file_open(&tags_file, path)) {
+        return REPLAY_GAIN_UNITY;
+    }
+    ReplayTags tags;
+    bool found = replay_tags_read(read_tag_file, &tags_file, tags_file.size, &tags);
+    hal_file_close(&tags_file);
+    if (!found) {
+        return REPLAY_GAIN_UNITY;
+    }
+    bool album = replay_mode == HAL_REPLAY_GAIN_ALBUM ? tags.has_album : !tags.has_track;
+    int32_t hundredths = album ? tags.album_hundredths : tags.track_hundredths;
+    uint32_t peak = album ? tags.album_peak_q16 : tags.track_peak_q16;
+    int preamp = rate <= EQUALIZER_MAX_RATE ? -equalizer_preamp_db(&equalizer_curve, rate) : 0;
+    return replay_gain_multiplier(hundredths + (peak > 0 ? preamp * HUNDREDTHS_PER_DB : 0), peak);
 }
 
 void hal_audio_set_equalizer(const EqualizerCurve *curve)

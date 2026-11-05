@@ -71,6 +71,9 @@ echo_add_unit_test(NAME test_spectrum
 )
 echo_add_unit_test(NAME test_equalizer_file SOURCES sound/test_equalizer_file.c LIBRARIES echo_sound)
 echo_add_unit_test(NAME test_autoeq SOURCES sound/test_autoeq.c LIBRARIES echo_sound)
+echo_add_unit_test(NAME test_replay_gain SOURCES sound/test_replay_gain.c LIBRARIES echo_sound)
+echo_add_unit_test(NAME test_replay_tags SOURCES sound/test_replay_tags.c LIBRARIES echo_sound)
+target_compile_definitions(test_replay_tags PRIVATE ECHO_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 foreach(library_test block_cache library library_browse favorites covers sort_key track_fields playlist_reader music_fingerprint)
     echo_add_unit_test(NAME test_${library_test}

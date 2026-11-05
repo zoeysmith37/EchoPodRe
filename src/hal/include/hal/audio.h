@@ -127,6 +127,13 @@ void hal_audio_set_volume(uint8_t level);
 int hal_audio_volume_half_db(void);
 bool hal_audio_peek(int16_t *mono, uint32_t count);
 void hal_audio_set_gain(HalAudioGain gain);
+typedef enum HalReplayGain {
+    HAL_REPLAY_GAIN_OFF,
+    HAL_REPLAY_GAIN_TRACK,
+    HAL_REPLAY_GAIN_ALBUM
+} HalReplayGain;
+
+void hal_audio_set_replay_gain(HalReplayGain mode);
 void hal_audio_set_filter(uint8_t filter);
 void hal_audio_set_balance(uint8_t balance);
 void hal_audio_set_output(HalAudioOutput output);

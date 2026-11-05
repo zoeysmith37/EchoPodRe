@@ -40,20 +40,28 @@ static bool rate_supported(uint32_t rate)
 
 void audio_engine_init(AudioEngine *engine, AudioEngineConfig config)
 {
-    *engine = (AudioEngine){.config = config, .state = AUDIO_ENGINE_STOPPED, .gain = UNITY_GAIN};
+    *engine = (AudioEngine){.config = config,
+                            .state = AUDIO_ENGINE_STOPPED,
+                            .gain = UNITY_GAIN,
+                            .volume_gain = UNITY_GAIN,
+                            .track_gain = UNITY_GAIN};
+}
+
+static void combine_gains(AudioEngine *engine)
+{
+    engine->gain =
+        (uint32_t)(((uint64_t)engine->volume_gain * engine->track_gain + UNITY_GAIN / 2) >>
+                   GAIN_SHIFT);
 }
 
 void audio_engine_set_volume(AudioEngine *engine, uint8_t level)
 {
-    if (level == 0) {
-        engine->gain = 0;
-        return;
-    }
-    uint32_t gain = UNITY_GAIN;
-    for (int step = level; step < AUDIO_ENGINE_VOLUME_MAX; step++) {
+    uint32_t gain = level == 0 ? 0 : UNITY_GAIN;
+    for (int step = level; level > 0 && step < AUDIO_ENGINE_VOLUME_MAX; step++) {
         gain = (uint32_t)(((uint64_t)gain * STEP_GAIN_Q16 + UNITY_GAIN / 2) >> GAIN_SHIFT);
     }
-    engine->gain = gain;
+    engine->volume_gain = gain;
+    combine_gains(engine);
 }
 
 void audio_engine_set_equalizer(AudioEngine *engine, const EqualizerCurve *curve)
@@ -104,6 +112,11 @@ static bool open_track(AudioEngine *engine, const char *path, uint32_t start_ms)
         (uint32_t)((uint64_t)start_ms * info.sample_rate / MILLISECONDS_PER_SECOND);
     engine->decode_rate = info.sample_rate;
     engine->decode_track = track;
+    engine->track_gain =
+        engine->config.track_gain != NULL
+            ? engine->config.track_gain(engine->config.track_gain_context, path, info.sample_rate)
+            : UNITY_GAIN;
+    combine_gains(engine);
     engine->holding_frame = false;
     engine->pending_frames = 0;
     engine->pending_offset = 0;

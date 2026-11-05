@@ -36,5 +36,6 @@ typedef struct UpdateProgress {
     void *context;
 } UpdateProgress;
 
+void updater_use_buffers(uint32_t *source, uint32_t *target);
 UpdateCheck updater_check(const UpdateFile *file, const UpdateStorage *storage);
 bool updater_install(const UpdateFile *file, const UpdateStorage *storage, UpdateProgress progress);

@@ -61,6 +61,8 @@ typedef struct AudioEngineConfig {
     AudioSource source;
     uint32_t *ring;
     uint32_t ring_words;
+    uint32_t (*track_gain)(void *context, const char *path, uint32_t rate);
+    void *track_gain_context;
 } AudioEngineConfig;
 
 typedef enum AudioRefusalProblem {
@@ -122,6 +124,8 @@ typedef struct AudioEngine {
     uint32_t next_token;
     char next_path[AUDIO_ENGINE_PATH_CAPACITY];
     uint32_t gain;
+    uint32_t volume_gain;
+    uint32_t track_gain;
     Equalizer equalizer;
     AudioEngineStats stats;
     AudioRefusal refusal;

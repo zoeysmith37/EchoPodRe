@@ -52,8 +52,14 @@ typedef struct ModelScan {
     bool small_model;
 } ModelScan;
 
-static uint32_t source_chunk[CHUNK_WORDS];
-static uint32_t target_chunk[CHUNK_WORDS];
+static uint32_t *source_chunk;
+static uint32_t *target_chunk;
+
+void updater_use_buffers(uint32_t *source, uint32_t *target)
+{
+    source_chunk = source;
+    target_chunk = target;
+}
 
 typedef struct SlotCopy {
     const UpdateFile *file;

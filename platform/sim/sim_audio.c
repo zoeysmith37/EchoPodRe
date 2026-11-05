@@ -381,6 +381,11 @@ void hal_audio_set_gain(HalAudioGain gain)
     unlock();
 }
 
+void hal_audio_set_replay_gain(HalReplayGain mode)
+{
+    (void)mode;
+}
+
 void hal_audio_set_filter(uint8_t filter)
 {
     (void)filter;

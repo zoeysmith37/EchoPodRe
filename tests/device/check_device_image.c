@@ -10,6 +10,8 @@ enum {
 };
 
 static unsigned char *image;
+static uint32_t source_words[UPDATER_CHUNK_BYTES / 4];
+static uint32_t target_words[UPDATER_CHUNK_BYTES / 4];
 static long image_size;
 
 static bool read_image(void *context, uint32_t offset, void *buffer, uint32_t length)
@@ -56,6 +58,7 @@ static bool load(const char *path)
 
 int main(int argument_count, char **arguments)
 {
+    updater_use_buffers(source_words, target_words);
     if (argument_count != 2 || !load(arguments[1])) {
         printf("no device image at %s: skipped\n", argument_count == 2 ? arguments[1] : "?");
         return SKIPPED;

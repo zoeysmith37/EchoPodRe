@@ -281,6 +281,20 @@ static void choose_language(void *context, int index)
     toast_show(settings->toast, i18n_text(STR_LANGUAGE_RESTART), hal_clock_milliseconds());
 }
 
+static const StringId REPLAY_GAIN_OPTIONS[REPLAY_GAIN_MODE_COUNT] = {STR_OFF, STR_REPLAY_GAIN_TRACK,
+                                                                     STR_REPLAY_GAIN_ALBUM};
+
+static int current_replay_gain(const void *context)
+{
+    return (int)settings_of(context)->replay_gain;
+}
+
+static void choose_replay_gain(void *context, int index)
+{
+    editable_settings(context)->replay_gain = (ReplayGainMode)index;
+    apply_and_save(context);
+}
+
 static const SettingChoice CHOICES[SETTINGS_CHOICE_COUNT] = {
     {STR_SETTINGS_SHUFFLE, SHUFFLE_OPTIONS, NULL, SHUFFLE_MODE_COUNT, current_shuffle,
      choose_shuffle, NULL},
@@ -310,6 +324,8 @@ static const SettingChoice CHOICES[SETTINGS_CHOICE_COUNT] = {
      choose_usb_mode, NULL},
     {STR_LANGUAGE_TITLE, LANGUAGE_OPTIONS, NULL, LANGUAGE_COUNT, current_language, choose_language,
      NULL},
+    {STR_SETTINGS_REPLAY_GAIN, REPLAY_GAIN_OPTIONS, NULL, REPLAY_GAIN_MODE_COUNT,
+     current_replay_gain, choose_replay_gain, NULL},
 };
 
 static ScreenAction open_choice(void *context)

@@ -389,6 +389,24 @@ static void a_lead_in_puts_silence_before_the_track(void)
     CHECK_EQUAL(100u, audio_engine_status(&engine).position_ms);
 }
 
+static uint32_t half_gain(void *context, const char *path, uint32_t rate)
+{
+    (void)context;
+    (void)rate;
+    return strcmp(path, "scripted") == 0 ? 32768u : 65536u;
+}
+
+static void each_track_plays_at_its_own_gain(void)
+{
+    start_scripted_engine(0, 1);
+    engine.config.track_gain = half_gain;
+    CHECK(audio_engine_play(&engine, "scripted", 0, 1));
+    pump_until_full(0);
+    for (uint32_t frame = 0; frame < 16; frame++) {
+        CHECK(frame_is(frame, scripted.left[frame] * 128, scripted.right[frame] * 128, 24));
+    }
+}
+
 static void starting_part_way_skips_to_that_sample(void)
 {
     start_engine();
@@ -593,6 +611,7 @@ int main(void)
         TEST_CASE(a_late_rate_change_plays_silence_not_old_audio),
         TEST_CASE(core_0_starts_its_equalizer_afresh_after_core_1_frames),
         TEST_CASE(a_lead_in_puts_silence_before_the_track),
+        TEST_CASE(each_track_plays_at_its_own_gain),
         TEST_CASE(starting_part_way_skips_to_that_sample),
         TEST_CASE(seeking_restarts_the_ring_at_the_new_place),
         TEST_CASE(volume_scales_the_samples),

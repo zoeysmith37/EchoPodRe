@@ -3,7 +3,7 @@
 #include "core/hash.h"
 
 enum {
-    VERSION = 9,
+    VERSION = 10,
     FIRST_VERSION = 1,
     AUTO_OFF_VERSION = 2,
     USB_MODE_VERSION = 3,
@@ -13,6 +13,7 @@ enum {
     DAC_VERSION = 7,
     ACCENT_VERSION = 8,
     VISUALISER_VERSION = 9,
+    REPLAY_GAIN_VERSION = 10,
     ACCENT_SHIFT = 4,
     ACCENT_MASK = 0x07,
     VISUALISER_BIT = 0x80,
@@ -21,6 +22,7 @@ enum {
     BALANCE_MASK = 0x1F,
     MAGIC_SIZE = 4,
     VERSION_FIELD = 4,
+    REPLAY_GAIN_FIELD = 5,
     BRIGHTNESS_FIELD = 6,
     TIMEOUT_FIELD = 7,
     GAIN_FIELD = 8,
@@ -70,6 +72,7 @@ Settings settings_defaults(void)
         .balance = SETTINGS_BALANCE_CENTER,
         .accent = 0,
         .visualiser = false,
+        .replay_gain = REPLAY_GAIN_ALBUM,
     };
 }
 
@@ -125,6 +128,7 @@ void settings_encode(const Settings *settings, uint8_t *bytes)
         bytes[index] = index < MAGIC_SIZE ? MAGIC[index] : 0;
     }
     bytes[VERSION_FIELD] = VERSION;
+    bytes[REPLAY_GAIN_FIELD] = (uint8_t)settings->replay_gain;
     bytes[BRIGHTNESS_FIELD] = settings->brightness;
     bytes[TIMEOUT_FIELD] = settings->screen_timeout;
     bytes[GAIN_FIELD] = (uint8_t)settings->gain;
@@ -152,7 +156,8 @@ static bool header_valid(const uint8_t *bytes)
         }
     }
     uint8_t version = bytes[VERSION_FIELD];
-    return version >= FIRST_VERSION && version <= VERSION && bytes[VERSION_FIELD + 1] == 0 &&
+    return version >= FIRST_VERSION && version <= VERSION &&
+           (version >= REPLAY_GAIN_VERSION || bytes[REPLAY_GAIN_FIELD] == 0) &&
            get_u32(bytes, CHECKSUM_FIELD) == checksum_of(bytes);
 }
 
@@ -173,6 +178,7 @@ static bool values_valid(const uint8_t *bytes)
                 ? bytes[ORIENTATION_FIELD] >> ACCENT_SHIFT < ACCENT_COUNT
                 : (bytes[ORIENTATION_FIELD] >> ACCENT_SHIFT & ACCENT_MASK) < ACCENT_COUNT) &&
            (bytes[VERSION_FIELD] < LANGUAGE_VERSION || bytes[LANGUAGE_FIELD] < LANGUAGE_COUNT) &&
+           bytes[REPLAY_GAIN_FIELD] < REPLAY_GAIN_MODE_COUNT &&
            (bytes[VERSION_FIELD] < DAC_VERSION ||
             ((bytes[DAC_FIELD] >> FILTER_SHIFT) < DAC_FILTER_COUNT &&
              (bytes[DAC_FIELD] & BALANCE_MASK) < SETTINGS_BALANCE_STEPS));
@@ -210,6 +216,9 @@ bool settings_decode(const uint8_t *bytes, uint32_t length, Settings *settings)
         .accent = bytes[VERSION_FIELD] < ACCENT_VERSION
                       ? 0
                       : (uint8_t)(bytes[ORIENTATION_FIELD] >> ACCENT_SHIFT & ACCENT_MASK),
+        .replay_gain = bytes[VERSION_FIELD] < REPLAY_GAIN_VERSION
+                           ? REPLAY_GAIN_ALBUM
+                           : (ReplayGainMode)bytes[REPLAY_GAIN_FIELD],
         .visualiser = bytes[VERSION_FIELD] >= VISUALISER_VERSION &&
                       (bytes[ORIENTATION_FIELD] & VISUALISER_BIT) != 0,
     };
