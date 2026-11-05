@@ -285,16 +285,17 @@ static void the_frame_overlay_shows_average_and_longest_block_times(void)
                            .decode_total_us = 92000,
                            .decode_max_us = 38400,
                            .read_total_us = 20000,
-                           .read_max_us = 11600};
+                           .read_max_us = 11600,
+                           .gap_max_us = 140000};
     frame_overlay_format_block_times(stats, text, sizeof text);
-    CHECK(strcmp("d23/38 c5/12", text) == 0);
+    CHECK(strcmp("d23/38 c5/12 g140", text) == 0);
 }
 
 static void the_frame_overlay_shows_zero_before_any_block(void)
 {
     char text[FRAME_OVERLAY_TEXT_CAPACITY];
     frame_overlay_format_block_times((HalAudioStats){0}, text, sizeof text);
-    CHECK(strcmp("d0/0 c0/0", text) == 0);
+    CHECK(strcmp("d0/0 c0/0 g0", text) == 0);
     frame_overlay_format_audio((HalAudioStats){0}, text, sizeof text);
     CHECK(strcmp("b0 x0 o0 L0% c0%", text) == 0);
 }

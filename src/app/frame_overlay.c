@@ -46,6 +46,10 @@ void frame_overlay_format(FrameBreakdown breakdown, char *text, size_t capacity)
     append_milliseconds(&builder, " u", breakdown.update_us);
     append_milliseconds(&builder, " d", breakdown.draw_us);
     append_milliseconds(&builder, " s", breakdown.send_us);
+    if (breakdown.slow_phase != '\0') {
+        append_milliseconds(&builder, " w", breakdown.slow_us);
+        string_builder_append_char(&builder, breakdown.slow_phase);
+    }
 }
 
 void frame_overlay_format_parts(const uint32_t *parts_us, char *text, size_t capacity)
@@ -92,6 +96,7 @@ void frame_overlay_format_block_times(HalAudioStats stats, char *text, size_t ca
                                stats.decode_max_us);
     append_average_and_longest(&builder, " c", stats.read_total_us, stats.blocks,
                                stats.read_max_us);
+    append_milliseconds(&builder, " g", stats.gap_max_us);
 }
 
 static void draw_line(Canvas *canvas, const Theme *theme, Rect area, const char *text)

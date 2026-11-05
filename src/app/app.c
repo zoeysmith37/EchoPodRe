@@ -108,6 +108,9 @@ typedef struct AppState {
     uint32_t recent_track;
     uint32_t wanted_mhz;
     uint32_t clock_switches;
+    uint32_t slow_us;
+    char slow_phase;
+    uint32_t phase_us;
     uint32_t clock_refusals;
     SpokenStore spoken;
     CoverCache covers;
@@ -241,6 +244,17 @@ static void read_input(void)
 }
 
 static void use_screen_key_behaviors(void);
+
+static void end_phase(char phase)
+{
+    uint32_t now_us = hal_clock_microseconds();
+    uint32_t took_us = now_us - app.phase_us;
+    if (took_us > app.slow_us) {
+        app.slow_us = took_us;
+        app.slow_phase = phase;
+    }
+    app.phase_us = now_us;
+}
 
 static void note_recent(PlayerStatus status)
 {
@@ -652,6 +666,8 @@ static void draw_frame(void *context, Canvas *canvas)
             .update_us = frame_stats_average_us(&state->update_stats),
             .draw_us = frame_stats_average_us(&state->draw_stats),
             .send_us = frame_stats_average_us(&state->send_stats),
+            .slow_us = app.slow_us,
+            .slow_phase = app.slow_phase,
         };
         frame_overlay_draw(canvas, current_theme(), breakdown, hal_audio_stats());
     }
@@ -1062,8 +1078,10 @@ void app_step(void)
     uint32_t started_us = hal_clock_microseconds();
     uint32_t now_ms = hal_clock_milliseconds();
     app.now_ms = now_ms;
+    app.phase_us = started_us;
     hal_audio_service();
     hal_bluetooth_service();
+    end_phase('a');
     read_input();
     key_tracker_update(&app.keys, now_ms);
     if (app.charging) {
@@ -1076,12 +1094,15 @@ void app_step(void)
         dispatch_key_events(now_ms);
     }
     follow_orientation();
+    end_phase('k');
     if (app.saying_goodbye && fade_finished(&app.goodbye, now_ms)) {
         finish_shut_down();
     }
     if (!app.powered_off) {
         player_update(&app.player, now_ms);
+        end_phase('p');
         bluetooth_link_step(&app.bluetooth, &app.player, now_ms);
+        end_phase('b');
         spoken_store_follow(&app.spoken, player_status(&app.player), now_ms);
         note_recent(player_status(&app.player));
         explain_refusals(now_ms);
@@ -1096,10 +1117,13 @@ void app_step(void)
     }
     app.wanted_mhz = wanted_mhz;
     toast_update(&app.toast, now_ms);
+    end_phase('o');
     update_screen(now_ms);
+    end_phase('u');
     frame_stats_record(&app.update_stats, hal_clock_microseconds() - started_us);
     if (app.display_on && frame_needed(now_ms)) {
         render_frame();
+        end_phase('r');
         light_after_first_frame();
     } else {
         app.idle = app.display_on;

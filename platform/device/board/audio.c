@@ -118,11 +118,17 @@ static uint32_t larger(uint32_t a, uint32_t b)
     return a > b ? a : b;
 }
 
+static uint32_t last_pump_us;
+
 static void pump(uint32_t consumed_frames)
 {
     uint32_t frames = audio_engine_stats(&engine).frames;
     read_us_pending = 0;
     uint32_t decode_started_us = hal_clock_microseconds();
+    if (stats.blocks > 0) {
+        stats.gap_max_us = larger(stats.gap_max_us, decode_started_us - last_pump_us);
+    }
+    last_pump_us = decode_started_us;
     if (using_core1) {
         core1_source_fill(&core1_source);
     }

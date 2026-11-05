@@ -85,6 +85,7 @@ typedef struct HalAudioStats {
     uint32_t read_total_us;
     uint32_t busy_us;
     uint32_t elapsed_us;
+    uint32_t gap_max_us;
 } HalAudioStats;
 
 typedef enum HalToneResult {
