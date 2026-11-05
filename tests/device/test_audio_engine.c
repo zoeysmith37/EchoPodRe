@@ -370,6 +370,25 @@ static void core_0_starts_its_equalizer_afresh_after_core_1_frames(void)
     }
 }
 
+static void a_lead_in_puts_silence_before_the_track(void)
+{
+    start_engine();
+    for (uint32_t index = 0; index < RING_WORDS; index++) {
+        ring[index] = 0xABCDEF00u;
+    }
+    CHECK(audio_engine_play(&engine, "lpc_16_44k_stereo", 0, 7));
+    audio_engine_lead_in(&engine, 50);
+    pump_until_full(0);
+    uint32_t lead = 44100u * 50u / 1000u;
+    for (uint32_t frame = 0; frame < lead; frame++) {
+        CHECK_EQUAL(0u, ring[2 * frame]);
+    }
+    CHECK(ring_holds("lpc_16_44k_stereo", 0, lead, 4000, 16));
+    CHECK_EQUAL(0u, audio_engine_status(&engine).position_ms);
+    audio_engine_pump(&engine, lead + 4410);
+    CHECK_EQUAL(100u, audio_engine_status(&engine).position_ms);
+}
+
 static void starting_part_way_skips_to_that_sample(void)
 {
     start_engine();
@@ -573,6 +592,7 @@ int main(void)
         TEST_CASE(a_next_track_at_another_rate_waits_for_the_ring_to_drain),
         TEST_CASE(a_late_rate_change_plays_silence_not_old_audio),
         TEST_CASE(core_0_starts_its_equalizer_afresh_after_core_1_frames),
+        TEST_CASE(a_lead_in_puts_silence_before_the_track),
         TEST_CASE(starting_part_way_skips_to_that_sample),
         TEST_CASE(seeking_restarts_the_ring_at_the_new_place),
         TEST_CASE(volume_scales_the_samples),

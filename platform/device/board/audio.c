@@ -417,16 +417,39 @@ static void ensure_audio_clock(void)
     }
 }
 
+static void clear_ring(void)
+{
+    for (uint32_t index = 0; index < RING_WORDS; index++) {
+        music_ring[index] = 0;
+    }
+}
+
 bool hal_audio_play(const char *path, uint32_t start_ms, uint32_t token)
 {
     ensure_engine();
     ensure_audio_clock();
     stop_tone();
-    stop_transfer();
-    if (!audio_engine_play(&engine, path, start_ms, token)) {
+    bool was_playing = transferring;
+    if (was_playing) {
+        dac_path_set_muted(true);
+        clear_ring();
+    }
+    bool opened = audio_engine_play(&engine, path, start_ms, token);
+    bool retune = opened && path_up && path_rate != audio_engine_rate(&engine);
+    if (retune) {
+        dac_path_stop();
+        path_up = false;
+        settle_before_sound = true;
+        audio_engine_lead_in(&engine, AUDIO_ENGINE_RESTART_LEAD_MS);
+    }
+    dac_path_stop_transfer();
+    dmac_stop();
+    transferring = false;
+    if (!opened) {
         return false;
     }
     if (!start_output(true)) {
+        settle_before_sound = false;
         audio_engine_stop(&engine);
         return false;
     }
@@ -842,13 +865,6 @@ void board_audio_set_attenuation(uint8_t steps)
 {
     extra_attenuation = steps;
     apply_volume();
-}
-
-static void clear_ring(void)
-{
-    for (uint32_t index = 0; index < RING_WORDS; index++) {
-        music_ring[index] = 0;
-    }
 }
 
 bool board_audio_stream_open(uint32_t rate, void (*service)(void))

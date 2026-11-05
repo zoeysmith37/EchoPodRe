@@ -458,6 +458,17 @@ bool audio_engine_wants_rate(const AudioEngine *engine, uint32_t *rate)
     return true;
 }
 
+void audio_engine_lead_in(AudioEngine *engine, uint32_t milliseconds)
+{
+    uint32_t lead = engine->output_rate * milliseconds / MILLISECONDS_PER_SECOND;
+    while (engine->produced < lead) {
+        write_frame(engine, 0, 0);
+    }
+    if (engine->segment_count > 0) {
+        engine->segments[0].start = engine->produced;
+    }
+}
+
 void audio_engine_restart(AudioEngine *engine)
 {
     if (!engine->rate_pending) {
@@ -465,11 +476,8 @@ void audio_engine_restart(AudioEngine *engine)
     }
     reset_positions(engine);
     use_output_rate(engine);
-    uint32_t lead = engine->output_rate * AUDIO_ENGINE_RESTART_LEAD_MS / MILLISECONDS_PER_SECOND;
-    while (engine->produced < lead) {
-        write_frame(engine, 0, 0);
-    }
-    push_segment(engine, engine->next_path, engine->next_token, engine->produced, 0);
+    push_segment(engine, engine->next_path, engine->next_token, 0, 0);
+    audio_engine_lead_in(engine, AUDIO_ENGINE_RESTART_LEAD_MS);
 }
 
 uint32_t audio_engine_rate(const AudioEngine *engine)
