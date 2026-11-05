@@ -42,6 +42,8 @@ enum {
 void dac_power_pins(const DacBus *bus);
 bool dac_probe(const DacBus *bus);
 DacResult dac_configure(const DacBus *bus, uint8_t rate_byte);
+bool dac_hold_serial_port(const DacBus *bus);
+DacResult dac_resume_at_rate(const DacBus *bus, uint8_t rate_byte);
 void dac_output_on(const DacBus *bus, uint8_t volume);
 void dac_output_off(const DacBus *bus);
 void dac_set_muted(const DacBus *bus, bool muted, uint8_t volume);

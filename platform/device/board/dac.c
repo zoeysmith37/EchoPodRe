@@ -310,6 +310,15 @@ static void start_acodec(const uint8_t *row)
     set_bits(ACODEC_MUX_CONTROL, 1u << 2, 1u << 2);
 }
 
+static void clear_i2s(void)
+{
+    register_write(I2S_CLR, 1);
+    board_delay_ms(I2S_CLEAR_MS);
+    uint32_t start = hal_clock_milliseconds();
+    while (register_read(I2S_CLR) != 0 && hal_clock_milliseconds() - start < I2C_TIMEOUT_MS) {
+    }
+}
+
 static void start_i2s(uint32_t divider, uint32_t format, uint32_t interrupts, bool transfer)
 {
     cru_reset(RESET_I2S1, true);
@@ -324,11 +333,7 @@ static void start_i2s(uint32_t divider, uint32_t format, uint32_t interrupts, bo
     cru_write(0x20, CRU_I2S_OUTPUT);
     cru_write(0x20, CRU_I2S_CLOCK);
     register_write(I2S_XFER, 0);
-    register_write(I2S_CLR, 1);
-    board_delay_ms(I2S_CLEAR_MS);
-    uint32_t start = hal_clock_milliseconds();
-    while (register_read(I2S_CLR) != 0 && hal_clock_milliseconds() - start < I2C_TIMEOUT_MS) {
-    }
+    clear_i2s();
     register_write(I2S_TXCR, format);
     register_write(I2S_RXCR, format);
     register_write(I2S_CKR, i2s_clock_register(divider));
@@ -501,6 +506,23 @@ HalToneResult dac_path_start(uint32_t sample_rate)
     }
     return start_audio_path(rate, i2s_divider_rounded(rate->mclk, rate->rate),
                             I2S_FORMAT_32_BIT_WORDS, I2S_INTERRUPTS_FOR_DMA, false);
+}
+
+bool dac_path_change_rate(uint32_t sample_rate)
+{
+    const AudioRate *rate = rate_of(sample_rate);
+    if (!dac_up || rate == NULL) {
+        return false;
+    }
+    register_write(I2S_XFER, 0);
+    register_write(I2S_DMACR, 0);
+    if (!dac_hold_serial_port(&BUS)) {
+        return false;
+    }
+    start_acodec(rate->acodec);
+    clear_i2s();
+    register_write(I2S_CKR, i2s_clock_register(i2s_divider_rounded(rate->mclk, rate->rate)));
+    return dac_resume_at_rate(&BUS, rate->dac_byte) == DAC_READY;
 }
 
 void dac_path_stop(void)

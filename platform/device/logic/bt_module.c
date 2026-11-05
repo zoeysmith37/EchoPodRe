@@ -529,7 +529,7 @@ static bool follow_connect(BtModule *module, uint32_t now_ms, BtModuleFrame *fra
     return false;
 }
 
-static uint32_t query_period(const BtModule *module)
+static uint32_t query_period(const BtModule *module, uint32_t now_ms)
 {
     HalBluetoothState state = module->status.state;
     if (state == HAL_BLUETOOTH_CONNECTING) {
@@ -541,6 +541,9 @@ static uint32_t query_period(const BtModule *module)
     if (state == HAL_BLUETOOTH_CONNECTED && module->status_misses > 0) {
         return BT_MODULE_LINK_QUERY_MS;
     }
+    if (state == HAL_BLUETOOTH_READY && now_ms - module->state_since_ms < BT_MODULE_WELCOME_MS) {
+        return BT_MODULE_LINK_QUERY_MS;
+    }
     return BT_MODULE_QUERY_PERIOD_MS;
 }
 
@@ -550,7 +553,7 @@ static bool query_status(BtModule *module, uint32_t now_ms, BtModuleFrame *frame
         return false;
     }
     module->query_paused = false;
-    if (now_ms - module->last_query_ms < query_period(module)) {
+    if (now_ms - module->last_query_ms < query_period(module, now_ms)) {
         return false;
     }
     module->last_query_ms = now_ms;

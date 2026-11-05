@@ -221,6 +221,28 @@ DacResult dac_configure(const DacBus *bus, uint8_t rate_byte)
     return set_up_blocks(bus) && release_outputs(bus, rate_byte) ? DAC_READY : DAC_NO_REPLY;
 }
 
+bool dac_hold_serial_port(const DacBus *bus)
+{
+    for (int chip = 0; chip < CHIP_COUNT; chip++) {
+        uint8_t value = 0;
+        if (!bus->read(bus->context, CHIPS[chip], POWER_CONTROL_MAP, &value) ||
+            !bus->write(bus->context, CHIPS[chip], POWER_CONTROL_MAP,
+                        (uint8_t)(value | SERIAL_PORT_BIT))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+DacResult dac_resume_at_rate(const DacBus *bus, uint8_t rate_byte)
+{
+    if (!release_power_bit(bus, SERIAL_PORT_BIT) || !write_both(bus, 0x01000B, rate_byte)) {
+        return DAC_NO_REPLY;
+    }
+    wait_ms(bus, 10);
+    return read_status(bus);
+}
+
 void dac_set_volume(const DacBus *bus, uint8_t volume)
 {
     write_both(bus, PCM_VOLUME_B, volume);

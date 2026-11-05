@@ -260,6 +260,34 @@ static void a_silent_bus_reports_no_reply(void)
     CHECK_EQUAL(DAC_NO_REPLY, dac_configure(&bus, 1));
 }
 
+static void a_rate_change_holds_only_the_serial_port(void)
+{
+    DacBus bus = fresh_bus();
+    fake.power_control[0] = 0x00;
+    fake.power_control[1] = 0x00;
+    CHECK(dac_hold_serial_port(&bus));
+    CHECK_EQUAL(0x40, fake.power_control[0]);
+    CHECK_EQUAL(0x40, fake.power_control[1]);
+    for (int index = 0; index < fake.count; index++) {
+        CHECK(fake.ops[index].kind != OP_PIN);
+    }
+    cursor = fake.count;
+    CHECK_EQUAL(DAC_READY, dac_resume_at_rate(&bus, 2));
+    CHECK(next_release(LEFT, 0x40, 0x40));
+    CHECK(next_release(RIGHT, 0x40, 0x40));
+    CHECK(next_both(0x01000B, 2));
+    CHECK(next_delay_ms(10));
+    CHECK_EQUAL(0x00, fake.power_control[0]);
+}
+
+static void a_rate_change_on_a_silent_bus_fails(void)
+{
+    DacBus bus = fresh_bus();
+    fake.silent = true;
+    CHECK(!dac_hold_serial_port(&bus));
+    CHECK_EQUAL(DAC_NO_REPLY, dac_resume_at_rate(&bus, 2));
+}
+
 static void output_on_unmutes_and_restores_the_channel_values(void)
 {
     DacBus bus = fresh_bus();
@@ -398,6 +426,8 @@ int main(void)
         TEST_CASE(both_chips_reporting_not_ready_stops_the_sequence),
         TEST_CASE(one_chip_reporting_not_ready_carries_on),
         TEST_CASE(a_silent_bus_reports_no_reply),
+        TEST_CASE(a_rate_change_holds_only_the_serial_port),
+        TEST_CASE(a_rate_change_on_a_silent_bus_fails),
         TEST_CASE(output_on_unmutes_and_restores_the_channel_values),
         TEST_CASE(output_off_mutes_and_powers_down),
         TEST_CASE(muting_holds_the_pin_and_mutes_both_chips),

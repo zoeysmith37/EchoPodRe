@@ -15,6 +15,7 @@ enum {
     BLUETOOTH_LINK_RESTART_MS = 500,
     BLUETOOTH_LINK_ECHO_MS = 3000,
     BLUETOOTH_LINK_IDLE_OFF_MS = 300000,
+    BLUETOOTH_LINK_WELCOME_MS = 8000,
     BLUETOOTH_LINK_TOAST_CAPACITY = 48
 };
 
@@ -45,6 +46,8 @@ typedef struct BluetoothLink {
     uint8_t player_state;
     bool fresh;
     bool restarting;
+    bool welcoming;
+    uint32_t woke_ms;
     HalBluetoothDevice target;
     HalBluetoothDevice linked;
     uint32_t retried_ms;

@@ -27,7 +27,7 @@ static Screen *open_screen(bool enabled, const HalBluetoothDevice *saved, bool d
     }
     bluetooth_store_save(&stored);
     toast = (Toast){0};
-    bluetooth_link_start(&link, &toast, START_MS);
+    bluetooth_link_start(&link, &toast, (uint32_t)(START_MS - BLUETOOTH_LINK_WELCOME_MS));
     Screen *screen = bluetooth_screen_init(&bluetooth, &link, &DEFAULT_THEME);
     ScreenAction open =
         details ? bluetooth_screen_open_details(&bluetooth) : bluetooth_screen_open(&bluetooth);

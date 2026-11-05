@@ -40,7 +40,7 @@ static void save(bool enabled, const HalBluetoothDevice *device)
 
 static void start(void)
 {
-    bluetooth_link_start(&link, &toast, START_MS);
+    bluetooth_link_start(&link, &toast, (uint32_t)(START_MS - BLUETOOTH_LINK_WELCOME_MS));
 }
 
 static void step(uint32_t now_ms)
@@ -125,6 +125,34 @@ static void power_on_reconnects_the_saved_device(void)
     step(START_MS + 100);
     CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
     CHECK(strcmp("Buds", fake_hal_bluetooth_connect_target()->name) == 0);
+}
+
+static void headphones_that_connect_themselves_are_left_alone(void)
+{
+    fresh();
+    save(true, &BUDS);
+    bluetooth_link_start(&link, &toast, START_MS);
+    ready();
+    step(START_MS + 100);
+    step(START_MS + 2000);
+    CHECK_EQUAL(0, fake_hal_bluetooth_connect_count());
+    connect_to(&BUDS);
+    step(START_MS + 3000);
+    CHECK(link.connected);
+    step(START_MS + BLUETOOTH_LINK_WELCOME_MS + 100);
+    CHECK_EQUAL(0, fake_hal_bluetooth_connect_count());
+}
+
+static void the_saved_headphones_are_called_once_the_welcome_is_over(void)
+{
+    fresh();
+    save(true, &BUDS);
+    bluetooth_link_start(&link, &toast, START_MS);
+    ready();
+    step(START_MS + BLUETOOTH_LINK_WELCOME_MS - 1);
+    CHECK_EQUAL(0, fake_hal_bluetooth_connect_count());
+    step(START_MS + BLUETOOTH_LINK_WELCOME_MS);
+    CHECK_EQUAL(1, fake_hal_bluetooth_connect_count());
 }
 
 static void a_failed_reconnect_is_retried_later(void)
@@ -513,9 +541,10 @@ static void an_unused_module_switches_itself_off(void)
     save(true, &BUDS);
     start();
     ready();
-    step(START_MS + BLUETOOTH_LINK_IDLE_OFF_MS - 1);
+    uint32_t woke_ms = (uint32_t)(START_MS - BLUETOOTH_LINK_WELCOME_MS);
+    step(woke_ms + BLUETOOTH_LINK_IDLE_OFF_MS - 1);
     CHECK(fake_hal_bluetooth_powered());
-    step(START_MS + BLUETOOTH_LINK_IDLE_OFF_MS);
+    step(woke_ms + BLUETOOTH_LINK_IDLE_OFF_MS);
     CHECK(!fake_hal_bluetooth_powered());
     CHECK(stored().enabled);
     CHECK(summary_is("Not connected"));
@@ -719,6 +748,8 @@ int main(void)
         TEST_CASE(turning_on_powers_the_module_and_is_remembered),
         TEST_CASE(turning_off_powers_the_module_down),
         TEST_CASE(power_on_reconnects_the_saved_device),
+        TEST_CASE(headphones_that_connect_themselves_are_left_alone),
+        TEST_CASE(the_saved_headphones_are_called_once_the_welcome_is_over),
         TEST_CASE(a_failed_reconnect_is_retried_later),
         TEST_CASE(a_paired_reply_is_waited_for_without_searching),
         TEST_CASE(a_stalled_pairing_is_reset_and_tried_again),

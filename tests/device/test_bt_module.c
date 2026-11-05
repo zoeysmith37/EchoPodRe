@@ -295,15 +295,16 @@ static void a_scanning_module_is_still_asked_for_its_status(void)
     CHECK_EQUAL('S', module.status.link_status);
 }
 
-static void a_ready_module_is_asked_for_its_status_every_three_seconds(void)
+static void a_settled_ready_module_is_asked_every_three_seconds(void)
 {
     BtModuleFrame frame;
     power_on_ready();
-    uint32_t ready_ms = START_MS + 200 + BT_MODULE_SILENCE_MS;
-    CHECK(!poll(ready_ms + BT_MODULE_QUERY_PERIOD_MS - 1, &frame));
-    CHECK(poll(ready_ms + BT_MODULE_QUERY_PERIOD_MS, &frame));
+    uint32_t settled_ms = START_MS + 200 + BT_MODULE_SILENCE_MS + BT_MODULE_WELCOME_MS;
+    CHECK(poll(settled_ms, &frame));
     CHECK(frame_is(&frame, "CQ00"));
-    CHECK(!poll(ready_ms + BT_MODULE_QUERY_PERIOD_MS + 1, &frame));
+    CHECK(!poll(settled_ms + BT_MODULE_QUERY_PERIOD_MS - 1, &frame));
+    CHECK(poll(settled_ms + BT_MODULE_QUERY_PERIOD_MS, &frame));
+    CHECK(frame_is(&frame, "CQ00"));
 }
 
 static void status_replies_set_the_link_letter(void)
@@ -597,6 +598,20 @@ static void a_connected_module_is_still_asked_for_its_status(void)
     CHECK(!poll(connected_ms + BT_MODULE_QUERY_PERIOD_MS - 1, &frame));
     CHECK(poll(connected_ms + BT_MODULE_QUERY_PERIOD_MS, &frame));
     CHECK(frame_is(&frame, "CQ00"));
+}
+
+static void a_freshly_ready_module_is_asked_every_half_second(void)
+{
+    BtModuleFrame frame;
+    power_on(START_MS);
+    receive_text("CV15", START_MS + 200);
+    settle(START_MS + 200);
+    uint32_t ready_ms = START_MS + 200 + BT_MODULE_SILENCE_MS;
+    CHECK(poll(ready_ms + BT_MODULE_LINK_QUERY_MS, &frame));
+    CHECK(frame_is(&frame, "CQ00"));
+    receive_connected(PHONES, "WH-1000XM4", ready_ms + BT_MODULE_LINK_QUERY_MS + 50);
+    settle(ready_ms + BT_MODULE_LINK_QUERY_MS + 50);
+    CHECK_EQUAL(HAL_BLUETOOTH_CONNECTED, module.status.state);
 }
 
 static void two_other_status_letters_in_a_row_mean_the_link_dropped(void)
@@ -1002,7 +1017,7 @@ int main(void)
         TEST_CASE(a_status_reply_does_not_count_as_an_answer_to_the_scan),
         TEST_CASE(a_scan_stops_with_cp00_after_thirty_seconds),
         TEST_CASE(a_scanning_module_is_still_asked_for_its_status),
-        TEST_CASE(a_ready_module_is_asked_for_its_status_every_three_seconds),
+        TEST_CASE(a_settled_ready_module_is_asked_every_three_seconds),
         TEST_CASE(status_replies_set_the_link_letter),
         TEST_CASE(a_connected_reply_skips_its_payload),
         TEST_CASE(the_last_received_bytes_are_kept),
@@ -1023,6 +1038,7 @@ int main(void)
         TEST_CASE(a_long_connected_name_is_cut),
         TEST_CASE(chok_connects_the_picked_device),
         TEST_CASE(a_connected_module_is_still_asked_for_its_status),
+        TEST_CASE(a_freshly_ready_module_is_asked_every_half_second),
         TEST_CASE(two_other_status_letters_in_a_row_mean_the_link_dropped),
         TEST_CASE(one_odd_status_letter_keeps_the_link_and_checks_again_soon),
         TEST_CASE(a_connected_status_cut_short_still_connects),

@@ -71,6 +71,8 @@ static void wake(BluetoothLink *link, uint32_t now_ms)
     link->dozing = false;
     link->fresh = true;
     reset_session(link, now_ms);
+    link->welcoming = true;
+    link->woke_ms = now_ms;
 }
 
 void bluetooth_link_start(BluetoothLink *link, Toast *toast, uint32_t now_ms)
@@ -228,6 +230,9 @@ static void follow_connection(BluetoothLink *link, const HalBluetoothStatus *sta
     if (!connected) {
         link->forgetting = false;
     }
+    if (connected) {
+        link->welcoming = false;
+    }
     if (connected && !link->connected && !link->forgetting) {
         link->connected = true;
         link->linked = status->connected;
@@ -369,6 +374,12 @@ static void find_device(BluetoothLink *link, const HalBluetoothStatus *status, u
         return;
     }
     if (connect_found(link, status, now_ms)) {
+        return;
+    }
+    if (link->welcoming && now_ms - link->woke_ms >= BLUETOOTH_LINK_WELCOME_MS) {
+        link->welcoming = false;
+    }
+    if (link->welcoming && !link->has_target && !link->browsing) {
         return;
     }
     const HalBluetoothDevice *device = next_target(link);
