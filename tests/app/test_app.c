@@ -61,7 +61,8 @@ enum {
     DIAGNOSTICS_POWER_TAPS_INDEX = 12,
     DIAGNOSTICS_ACCEL_INDEX = 15,
     FIFTEEN_MINUTES_MS = 15 * 60 * 1000,
-    GOODBYE_MS = 1000,
+    GOODBYE_MS = 300,
+    SHORT_POWER_HOLD_MS = 600,
     SPLASH_FADE_MS = 300,
     SPLASH_MS = 500,
     HALF_BATTERY = 50
@@ -127,7 +128,7 @@ static void hold(Key key)
 
 static void hold_power(void)
 {
-    hold_for(KEY_POWER, 2000);
+    hold_for(KEY_POWER, 1000);
 }
 
 static void hold_back(void)
@@ -905,11 +906,11 @@ static void holding_power_saves_and_turns_the_player_off(void)
     CHECK_EQUAL(1, fake_hal_power_off_count());
 }
 
-static void a_one_second_power_hold_only_turns_the_screen_off(void)
+static void a_power_hold_under_a_second_only_turns_the_screen_off(void)
 {
     start_app_with_library();
     play_first_album_track();
-    hold_for(KEY_POWER, 1000);
+    hold_for(KEY_POWER, SHORT_POWER_HOLD_MS);
     wait_ms(GOODBYE_MS);
     CHECK_EQUAL(0, fake_hal_power_off_count());
     CHECK(!fake_hal_display_on());
@@ -921,7 +922,7 @@ static void a_slightly_long_press_wakes_the_screen_without_switching_off(void)
     play_first_album_track();
     tap(KEY_POWER);
     CHECK(!fake_hal_display_on());
-    hold_for(KEY_POWER, 1000);
+    hold_for(KEY_POWER, SHORT_POWER_HOLD_MS);
     CHECK_EQUAL(0, fake_hal_power_off_count());
     CHECK(fake_hal_display_on());
 }
@@ -2002,7 +2003,7 @@ int main(void)
         TEST_CASE(the_timeout_setting_is_used),
         TEST_CASE(with_the_screen_off_media_keys_keep_working),
         TEST_CASE(holding_power_saves_and_turns_the_player_off),
-        TEST_CASE(a_one_second_power_hold_only_turns_the_screen_off),
+        TEST_CASE(a_power_hold_under_a_second_only_turns_the_screen_off),
         TEST_CASE(a_slightly_long_press_wakes_the_screen_without_switching_off),
         TEST_CASE(a_volume_hold_under_a_second_changes_the_volume),
         TEST_CASE(keys_are_ignored_while_saying_goodbye),

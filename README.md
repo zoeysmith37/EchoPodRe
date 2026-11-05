@@ -109,7 +109,7 @@ Headless runs use a virtual clock, so scripted screenshots are deterministic.
 | Play | Select (a song plays the list from that song); hold on an album to add or remove it from Favorites | Play / pause; hold to seek | Jump to the chosen time |
 | Menu | | | |
 | Back | Back; hold to go home | Back; hold to go home | Cancel |
-| Power | Screen off or on; hold 2 s to turn off | Same | Same |
+| Power | Screen off or on; hold 1 s to turn off | Same | Same |
 
 The screen turns off after the screen timeout or a tap of Power. With the screen off, Play pauses and resumes, a tap of vol± changes the volume and holding vol± skips tracks, all without waking the screen; Power turns it back on.
 

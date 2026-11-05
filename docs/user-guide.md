@@ -132,7 +132,7 @@ The computer picks each album's cover the way the player does: the picture insid
 | Play | Select; a song plays the list from that song. Hold on an album for Favorites, hold on a song for Play Next / Add to Up Next | Play / pause; hold to seek |
 | Menu | | Opens Up Next; hold for the Equalizer |
 | Back | Back; hold to go home | Back; hold to go home |
-| Power | Screen off or on; hold 2 s to turn off | Same |
+| Power | Screen off or on; hold 1 s to turn off | Same |
 
 With the screen off, ▶‖ still pauses and resumes, a tap of vol± changes the volume and holding vol± skips tracks (or jumps 30 s / 15 s in audiobooks and podcasts).
 
