@@ -6,6 +6,21 @@ Replacement firmware for the Snowsky (FiiO) Echo Mini 8 GB music player. It's a 
 
 **Use it at your own risk.** It comes with no warranty (see `LICENSE`). Replacing a player's firmware can leave it unable to start; `docs/device-recovery.md` covers bringing one back through maskrom.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Cover Flow](docs/screenshots/cover-flow.png) | ![Now Playing](docs/screenshots/now-playing.png) |
+| **Cover Flow** | **Now Playing** |
+| ![A 24-bit, 96 kHz album with Japanese tags](docs/screenshots/now-playing-hi-res.png) | ![Now Playing Options](docs/screenshots/options.png) |
+| **Hi-res, with Japanese in the pixel font** | **Options: hold ≡ on Now Playing** |
+| ![Spectrum visualiser](docs/screenshots/visualiser.png) | ![An album with no cover art](docs/screenshots/no-cover.png) |
+| **Visualiser** | **Albums without art get a placeholder** |
+| ![Recently Played](docs/screenshots/recently-played.png) | ![Settings](docs/screenshots/settings.png) |
+| **Recently Played** | **Settings** |
+
+Taken in the simulator with a made-up library; the covers are generated, not real albums.
+
 ## Install
 
 1. Download `HIFIEC90.IMG` from the [latest release](https://github.com/zoeysmith37/EchoPodRe/releases/latest), and check it against `SHA256SUMS.txt`.

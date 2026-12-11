@@ -1,5 +1,7 @@
 Firmware for the Snowsky (FiiO) Echo Mini 8 GB. Not made or supported by FiiO; use at your own risk.
 
+![Now Playing](https://github.com/zoeysmith37/EchoPodRe/raw/main/docs/screenshots/now-playing.png) ![Cover Flow](https://github.com/zoeysmith37/EchoPodRe/raw/main/docs/screenshots/cover-flow.png)
+
 **Files**
 
 - `HIFIEC90.IMG`: the firmware to install.

@@ -37,7 +37,7 @@ class CharacterSetTest(unittest.TestCase):
 
     def test_the_cjk_faces_cover_korean_chinese_and_japanese(self):
         config = json.loads((ASSETS_DIRECTORY / "glyph_pack.json").read_text())
-        for face in config["faces"][:2]:
+        for face in [face for face in config["faces"] if "cjk" in face["name"]]:
             wanted = glyph_pack.face_characters(config, face)
             for character in "한국어中文日本語ひらがなカタカナ。「」！":
                 self.assertIn(ord(character), wanted, character)
@@ -45,7 +45,7 @@ class CharacterSetTest(unittest.TestCase):
 
     def test_the_inter_faces_hold_latin_greek_cyrillic_and_vietnamese_letters(self):
         config = json.loads((ASSETS_DIRECTORY / "glyph_pack.json").read_text())
-        for face in config["faces"][2:]:
+        for face in [face for face in config["faces"] if "latin" in face["name"]]:
             wanted = glyph_pack.face_characters(config, face)
             self.assertTrue(set(range(160, 256)) <= wanted)
             for character in "ĄęŁőŞğÇșțƠưЖжЯёΩλẠệ":
