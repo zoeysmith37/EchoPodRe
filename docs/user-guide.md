@@ -17,7 +17,7 @@ Tested starting points: FiiO firmware 3.7.0, 3.9.0 and 4.0.0 (Settings → About
 
 1. Copy anything you want to keep off the player's internal storage.
 2. Charge the battery.
-3. Download `HIFIEC90.IMG` and `SHA256SUMS.txt` from the [EchoPod releases](https://github.com/BasilSkyWalk/echopod/releases), and check the file:
+3. Download `HIFIEC90.IMG` and `SHA256SUMS.txt` from the [EchoPodRe releases](https://github.com/zoeysmith37/EchoPodRe/releases), and check the file:
    - Windows (PowerShell): `Get-FileHash HIFIEC90.IMG`
    - macOS or Linux: `shasum -a 256 HIFIEC90.IMG`
 

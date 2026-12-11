@@ -1,4 +1,55 @@
-# EchoPod release notes
+# EchoPodRe release notes
+
+EchoPodRe is a fork of EchoPod. Its own releases are listed first; EchoPod's notes follow from 0.9.1 down.
+
+## EchoPodRe 1.0.0
+
+Built on EchoPod 0.9.1. Tested on one Echo Mini 8 GB, mostly over Bluetooth.
+
+### New
+
+- **RECHO-style look** with an accent colour setting, a pixel font for Chinese, Japanese and Korean, a clock and volume in the title bar, and a highlight on pressed keys.
+- **ReplayGain**, track or album, from the file's tags. Settings → ReplayGain.
+- **Recently Played** in Music: the last 20 albums, newest first.
+- **Now Playing Options**: hold ≡ for Shuffle, Repeat, Visualiser and Equaliser.
+- **Spectrum visualiser** on Now Playing, and a drawn placeholder for albums without art.
+- **Endless shuffle**, and the format line (codec, bit depth, sample rate, bitrate) shows straight after a cold start.
+
+### Battery
+
+- The display panel goes to sleep with the screen off, which also stops bright covers leaving a faint ghost.
+- MP3, WAV and FLAC up to 44.1 kHz play with the chip at 96 MHz; everything else keeps 200 MHz.
+- The second core rests between blocks, and runs at full speed only above 44.1 kHz.
+- The visualiser and clock no longer redraw with the screen off.
+
+### Playback
+
+- No crunch on manual skips, sample-rate changes or pausing; the volume fades in 1 dB steps.
+- No short repeats on hi-res FLAC: missed DMA laps are counted, and the audio stays fed during card writes and screen updates.
+- No freeze when skipping between a hi-res FLAC and a lighter track.
+- The equaliser leaves headroom from the ReplayGain peak, so boosts get louder instead of muddier.
+- The boot volume over Bluetooth is right.
+
+### Bluetooth
+
+- The player waits for paired headphones to connect to it, and adopts headphones that connected themselves. It no longer tries to reconnect on its own.
+- Steadier power-up and fewer stuck "Connecting" states.
+
+### Power and screens
+
+- Hold Power for 1 s to turn off. The goodbye stays on screen long enough to read, even when turning off from a dark screen.
+- The first light after power-on fades in over half a second; waking from a locked screen is quick.
+- After an update installs, a key press turns the player off so it starts on the new firmware.
+- Hold Power for 2 s to turn off from the crash screen.
+
+### Removed
+
+- Languages other than English and Japanese, portrait orientation, the DAC filter choice, AutoEQ files and the sleep timer.
+
+### When you update
+
+- Your library, favourites, settings and Bluetooth headphones stay. A language other than English or Japanese falls back to English.
+- Delete `HIFIEC90.IMG` from the player once it has installed, or it installs again.
 
 ## 0.9.1
 
