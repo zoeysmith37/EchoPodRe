@@ -74,7 +74,7 @@ The device build must fit a 157,292-byte code window, so keep an eye on the `cod
 
 ## Releases
 
-Every push builds and tests the firmware on GitHub Actions. Pushing a tag such as `v1.0.1` publishes a release with `HIFIEC90.IMG`, `HIFIEC90-developer.zip` and `SHA256SUMS.txt`.
+Every push builds and tests the firmware on GitHub Actions. To publish a release, open Actions → firmware → Run workflow and enter a version such as `v1.0.1` (pushing a `v*` tag does the same). The release gets `HIFIEC90.IMG`, `HIFIEC90-developer.zip` and `SHA256SUMS.txt`.
 
 ## Credits
 
