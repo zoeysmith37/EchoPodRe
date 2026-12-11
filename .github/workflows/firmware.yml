@@ -1,0 +1,84 @@
+name: firmware
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang libclang-rt-18-dev libsdl2-dev gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the tools' packages
+        run: python -m pip install -r tools/requirements.txt
+      - name: No code comments
+        run: python3 tools/check_no_comments.py .
+      - name: Build
+        run: |
+          CC=clang cmake --preset dev
+          cmake --build --preset dev
+      - name: Test
+        run: ctest --preset dev -E '^format$' --output-on-failure
+
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the tools' packages
+        run: python -m pip install -r tools/requirements.txt
+      - name: Build the release firmware
+        run: |
+          cmake --preset release
+          cmake --build --preset release
+      - name: Build the developer firmware
+        run: |
+          cmake --preset device
+          cmake --build --preset device
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp build/release/HIFIEC90.IMG dist/HIFIEC90.IMG
+          (cd build/device && zip -q ../../dist/HIFIEC90-developer.zip HIFIEC90.IMG)
+          (cd dist && sha256sum HIFIEC90.IMG HIFIEC90-developer.zip > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, firmware]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: EchoPodRe ${{ github.ref_name }}
+          body_path: .github/release-body.md
+          files: dist/*

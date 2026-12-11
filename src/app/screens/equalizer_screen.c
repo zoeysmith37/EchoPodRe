@@ -1,0 +1,527 @@
+#include "equalizer_screen.h"
+
+#include <stddef.h>
+
+#include "core/i18n.h"
+#include "core/string_builder.h"
+#include "hal/audio.h"
+#include "hal/clock.h"
+#include "hal/storage.h"
+#include "ui/header.h"
+#include "ui/label.h"
+#include "ui/list_navigation.h"
+#include "ui/navigation.h"
+
+enum {
+    INFO_TOP = 22,
+    INFO_HEIGHT = 20,
+    COLUMN_TOP = 44,
+    COLUMN_HEIGHT = 56,
+    ZERO_Y = 72,
+    PIXELS_PER_DB = 2,
+    VALUE_TOP = 102,
+    VALUE_INSET = 8,
+    VALUE_CAPACITY = 8,
+    COLUMN_WIDTH = 44,
+    COLUMN_LEFT = 6,
+    TRACK_WIDTH = 1,
+    BAR_WIDTH = 8,
+    KNOB_WIDTH = 10,
+    KNOB_HEIGHT = 5,
+    LABEL_TOP = 120,
+    LINE_HEIGHT = 16,
+    STACK_INFO_GAP = 4,
+    STACK_ROWS_GAP = 6,
+    STACK_ROW_HEIGHT = 24,
+    STACK_ROW_INSET = 6,
+    STACK_LABEL_WIDTH = 36,
+    STACK_TRACK_HEIGHT = 2,
+    STACK_BAR_HEIGHT = 8,
+    STACK_KNOB_WIDTH = 4,
+    STACK_KNOB_HEIGHT = 16,
+    STACK_HINT_GAP = 8,
+    EQ_CUT_CAPACITY = 16,
+};
+
+typedef struct HintLines {
+    StringId first;
+    StringId second;
+} HintLines;
+
+static const HintLines PICK_LINES = {STR_SETTINGS_EQ_PICK_LINE_1, STR_SETTINGS_EQ_PICK_LINE_2};
+static const HintLines EDIT_LINES = {STR_SETTINGS_EQ_EDIT_LINE_1, STR_SETTINGS_EQ_EDIT_LINE_2};
+static const HintLines BYPASS_LINES = {STR_SETTINGS_EQ_BYPASS_LINE_1,
+                                       STR_SETTINGS_EQ_BYPASS_LINE_2};
+
+static const StringId PRESET_NAMES[EQUALIZER_PRESET_COUNT] = {STR_OFF,
+                                                              STR_SETTINGS_EQ_RETRO,
+                                                              STR_SETTINGS_EQ_BASS,
+                                                              STR_SETTINGS_EQ_HEAVY,
+                                                              STR_SETTINGS_EQ_POP,
+                                                              STR_SETTINGS_EQ_JAZZ,
+                                                              STR_SETTINGS_EQ_UNIQUE,
+                                                              STR_SETTINGS_EQ_CUSTOM};
+static const char *const BAND_LABELS[EQUALIZER_CUSTOM_BANDS] = {"63",   "160",  "400", "1k",
+                                                                "2.5k", "6.3k", "16k"};
+static const char *const BAND_NAMES[EQUALIZER_CUSTOM_BANDS] = {
+    "63 Hz", "160 Hz", "400 Hz", "1 kHz", "2.5 kHz", "6.3 kHz", "16 kHz"};
+static const char CHECK_MARK[] = "\xE2\x9C\x93";
+
+const char *equalizer_screen_preset_name(EqualizerPreset preset)
+{
+    return (unsigned)preset < EQUALIZER_PRESET_COUNT ? i18n_text(PRESET_NAMES[preset]) : "";
+}
+
+static EqualizerChoice *choice_of(const EqualizerConfig *config)
+{
+    return &config->store->choice;
+}
+
+static bool above_equalizer_rate(void)
+{
+    return hal_audio_status().format.sample_rate > EQUALIZER_MAX_RATE;
+}
+
+static ScreenAction leave(const EqualizerConfig *config, ScreenAction action)
+{
+    bool leaving = action.type == SCREEN_ACTION_POP || action.type == SCREEN_ACTION_POP_TO_ROOT;
+    if (leaving && !equalizer_store_save(config->store)) {
+        toast_show(config->toast, i18n_text(STR_SETTINGS_EQ_SAVE_FAILED), hal_clock_milliseconds());
+    }
+    return action;
+}
+
+static void use_preset(const EqualizerConfig *config, EqualizerPreset preset)
+{
+    EqualizerChoice *choice = choice_of(config);
+    if (choice->preset != preset) {
+        choice->preset = preset;
+        equalizer_store_apply(config->store);
+    }
+}
+
+static int preset_count(const void *context)
+{
+    (void)context;
+    return EQUALIZER_PRESET_COUNT;
+}
+
+static const char *preset_label(const void *context, int index)
+{
+    (void)context;
+    return i18n_text(PRESET_NAMES[index]);
+}
+
+static const char *preset_mark(const void *context, int index)
+{
+    const EqualizerScreen *equalizer = context;
+    return (int)choice_of(&equalizer->config)->preset == index ? CHECK_MARK : NULL;
+}
+
+static bool preset_opens(const void *context, int index)
+{
+    (void)context;
+    return index == EQUALIZER_PRESET_CUSTOM;
+}
+
+static ScreenAction choose_preset(void *context, int index)
+{
+    EqualizerScreen *equalizer = context;
+    if (index == EQUALIZER_PRESET_CUSTOM) {
+        return screen_action_push(&equalizer->editor.screen);
+    }
+    return screen_action_pop();
+}
+
+static ScreenAction handle_picker_key(void *context, KeyEvent event, uint32_t now_ms)
+{
+    EqualizerScreen *equalizer = context;
+    ListSelection selection = {.select = choose_preset, .hold = NULL, .context = equalizer};
+    ScreenAction action = list_navigation_handle(&equalizer->list, event, now_ms, selection);
+    use_preset(&equalizer->config, (EqualizerPreset)equalizer->list.selected);
+    return leave(&equalizer->config, action);
+}
+
+static void enter_picker(void *context, uint32_t now_ms)
+{
+    EqualizerScreen *equalizer = context;
+    equalizer->now_ms = now_ms;
+    list_view_select(&equalizer->list, (int)choice_of(&equalizer->config)->preset, now_ms);
+    if (above_equalizer_rate()) {
+        toast_show(equalizer->config.toast, i18n_text(STR_SETTINGS_EQ_BYPASS_HINT), now_ms);
+    }
+}
+
+static void update_picker(void *context, uint32_t now_ms)
+{
+    EqualizerScreen *equalizer = context;
+    equalizer->now_ms = now_ms;
+}
+
+static void draw_picker(void *context, Canvas *canvas)
+{
+    const EqualizerScreen *equalizer = context;
+    const Theme *theme = equalizer->config.theme;
+    header_draw(canvas, theme, equalizer->screen.title);
+    list_view_draw(&equalizer->list, canvas, theme_content_area(theme), equalizer->now_ms);
+}
+
+static int8_t *gains_of(const EqualizerEditor *editor)
+{
+    return choice_of(&editor->config)->custom_gains;
+}
+
+static void append_decibels(StringBuilder *text, int value)
+{
+    if (value != 0) {
+        string_builder_append_char(text, value > 0 ? '+' : '-');
+    }
+    string_builder_append_unsigned(text, (uint32_t)(value < 0 ? -value : value));
+    string_builder_append(text, " dB");
+}
+
+static int largest_boost(const int8_t *gains)
+{
+    int boost = 0;
+    for (int band = 0; band < EQUALIZER_CUSTOM_BANDS; band++) {
+        boost = gains[band] > boost ? gains[band] : boost;
+    }
+    return boost;
+}
+
+static void describe(EqualizerEditor *editor)
+{
+    const int8_t *gains = gains_of(editor);
+    StringBuilder band = string_builder_make(editor->band_text, sizeof editor->band_text);
+    string_builder_append(&band, BAND_NAMES[editor->band]);
+    string_builder_append(&band, "   ");
+    append_decibels(&band, gains[editor->band]);
+    StringBuilder preamp = string_builder_make(editor->preamp_text, sizeof editor->preamp_text);
+    int boost = largest_boost(gains);
+    if (boost > 0) {
+        char cut[EQ_CUT_CAPACITY];
+        StringBuilder cut_text = string_builder_make(cut, sizeof cut);
+        append_decibels(&cut_text, -boost);
+        const char *arguments[] = {cut};
+        i18n_format(&preamp, STR_SETTINGS_EQ_PREAMP, arguments, 1);
+    }
+}
+
+static void change(EqualizerEditor *editor, int delta)
+{
+    int8_t *gain = &gains_of(editor)[editor->band];
+    int next = *gain + delta;
+    next = next < EQUALIZER_GAIN_MIN_DB   ? EQUALIZER_GAIN_MIN_DB
+           : next > EQUALIZER_GAIN_MAX_DB ? EQUALIZER_GAIN_MAX_DB
+                                          : next;
+    if (next != *gain) {
+        *gain = (int8_t)next;
+        equalizer_store_apply(editor->config.store);
+    }
+    describe(editor);
+}
+
+static void move_band(EqualizerEditor *editor, int delta)
+{
+    int band = editor->band + delta;
+    editor->band = band < 0                         ? 0
+                   : band >= EQUALIZER_CUSTOM_BANDS ? EQUALIZER_CUSTOM_BANDS - 1
+                                                    : band;
+    describe(editor);
+}
+
+static void step(EqualizerEditor *editor, int delta)
+{
+    if (editor->editing) {
+        change(editor, delta);
+    } else {
+        move_band(editor, delta);
+    }
+}
+
+static ScreenAction handle_editor_key(void *context, KeyEvent event, uint32_t now_ms)
+{
+    (void)now_ms;
+    EqualizerEditor *editor = context;
+    NavigationIntent intent = navigation_from_key(event).intent;
+    switch (intent) {
+    case NAVIGATION_NEXT:
+    case NAVIGATION_PREVIOUS:
+        step(editor, intent == NAVIGATION_NEXT ? 1 : -1);
+        return screen_action_none();
+    case NAVIGATION_SELECT:
+        editor->editing = !editor->editing;
+        return screen_action_none();
+    case NAVIGATION_OPTIONS:
+        change(editor, -gains_of(editor)[editor->band]);
+        return screen_action_none();
+    case NAVIGATION_BACK:
+        if (editor->editing) {
+            editor->editing = false;
+            return screen_action_none();
+        }
+        return leave(&editor->config, screen_action_pop());
+    case NAVIGATION_HOME:
+    case NAVIGATION_NONE:
+        return leave(&editor->config, navigation_exit_action(event));
+    }
+    return screen_action_none();
+}
+
+static void enter_editor(void *context, uint32_t now_ms)
+{
+    (void)now_ms;
+    EqualizerEditor *editor = context;
+    use_preset(&editor->config, EQUALIZER_PRESET_CUSTOM);
+    editor->editing = false;
+    editor->bypassed = above_equalizer_rate();
+    describe(editor);
+}
+
+static void draw_text(Canvas *canvas, TextStyle style, Rect area, const char *text)
+{
+    label_draw(canvas, style, (Label){.area = area, .text = text});
+}
+
+static void draw_centered(Canvas *canvas, TextStyle style, Rect area, const char *text)
+{
+    draw_text(canvas, style, label_centered_area(style.font, area, text), text);
+}
+
+static void draw_info(const EqualizerEditor *editor, Canvas *canvas)
+{
+    const Theme *theme = editor->config.theme;
+    int padding = theme->metrics.padding;
+    int width = theme->metrics.screen_width - 2 * padding;
+    TextStyle band = {.font = theme->fonts.body,
+                      .color = editor->editing ? theme->colors.value : theme->colors.text};
+    TextStyle preamp = {.font = theme->fonts.small, .color = theme->colors.text_secondary};
+    draw_text(canvas, band, (Rect){padding, INFO_TOP, width, INFO_HEIGHT}, editor->band_text);
+    const char *note =
+        editor->bypassed ? i18n_text(STR_SETTINGS_EQ_BYPASS_HINT) : editor->preamp_text;
+    int note_width = text_width(preamp.font, note);
+    draw_text(canvas, preamp,
+              (Rect){padding + width - note_width, INFO_TOP, note_width, INFO_HEIGHT}, note);
+}
+
+static void draw_slider(const EqualizerEditor *editor, Canvas *canvas, int band)
+{
+    const ThemeColors *colors = &editor->config.theme->colors;
+    const Font *small = editor->config.theme->fonts.small;
+    bool selected = band == editor->band;
+    bool grabbed = selected && editor->editing;
+    int left = COLUMN_LEFT + band * COLUMN_WIDTH;
+    int center = left + COLUMN_WIDTH / 2;
+    int gain = gains_of(editor)[band];
+    int knob_y = ZERO_Y - gain * PIXELS_PER_DB - KNOB_HEIGHT / 2;
+    canvas_fill_rect(canvas, (Rect){center, COLUMN_TOP, TRACK_WIDTH, COLUMN_HEIGHT},
+                     selected ? colors->text : colors->text_secondary);
+    canvas_fill_rect(canvas, (Rect){center - KNOB_WIDTH / 2, knob_y, KNOB_WIDTH, KNOB_HEIGHT},
+                     grabbed ? colors->selection_background : colors->text);
+    char value[VALUE_CAPACITY];
+    StringBuilder value_text = string_builder_make(value, sizeof value);
+    if (gain != 0) {
+        string_builder_append_char(&value_text, gain > 0 ? '+' : '-');
+    }
+    string_builder_append_unsigned(&value_text, (unsigned)(gain < 0 ? -gain : gain));
+    Rect value_area = {left + VALUE_INSET, VALUE_TOP, COLUMN_WIDTH - 2 * VALUE_INSET, LINE_HEIGHT};
+    if (grabbed) {
+        canvas_fill_rect(canvas, value_area, colors->selection_background);
+    }
+    TextStyle value_style = {.font = small,
+                             .color = grabbed    ? colors->selection_text
+                                      : selected ? colors->value
+                                                 : colors->text};
+    draw_centered(canvas, value_style, value_area, value);
+    TextStyle label = {.font = small, .color = selected ? colors->text : colors->text_secondary};
+    draw_centered(canvas, label, (Rect){left, LABEL_TOP, COLUMN_WIDTH, LINE_HEIGHT},
+                  BAND_LABELS[band]);
+}
+
+typedef struct StackGeometry {
+    int info_top;
+    int rows_top;
+    int slider_left;
+    int slider_width;
+    int zero_x;
+} StackGeometry;
+
+static StackGeometry stack_geometry(const Theme *theme)
+{
+    int info_top = theme->metrics.header_height + STACK_INFO_GAP;
+    int slider_left = STACK_ROW_INSET + STACK_LABEL_WIDTH;
+    int slider_width = theme->metrics.screen_width - slider_left - 2 * STACK_ROW_INSET;
+    return (StackGeometry){
+        .info_top = info_top,
+        .rows_top = info_top + INFO_HEIGHT + LINE_HEIGHT + STACK_ROWS_GAP,
+        .slider_left = slider_left,
+        .slider_width = slider_width,
+        .zero_x = slider_left + slider_width / 2,
+    };
+}
+
+static Rect side_bar_of(int zero_x, int middle, int gain)
+{
+    int end = zero_x + gain * PIXELS_PER_DB;
+    int top = middle - STACK_BAR_HEIGHT / 2;
+    return gain >= 0 ? (Rect){zero_x + 1, top, end - zero_x, STACK_BAR_HEIGHT}
+                     : (Rect){end, top, zero_x - end, STACK_BAR_HEIGHT};
+}
+
+static void draw_stacked_slider(const EqualizerEditor *editor, Canvas *canvas,
+                                StackGeometry geometry, int band)
+{
+    const ThemeColors *colors = &editor->config.theme->colors;
+    bool selected = band == editor->band;
+    int top = geometry.rows_top + band * STACK_ROW_HEIGHT;
+    int middle = top + STACK_ROW_HEIGHT / 2;
+    int gain = gains_of(editor)[band];
+    canvas_fill_rect(canvas,
+                     (Rect){geometry.slider_left, middle - STACK_TRACK_HEIGHT / 2,
+                            geometry.slider_width, STACK_TRACK_HEIGHT},
+                     colors->divider);
+    bool grabbed = selected && editor->editing;
+    canvas_fill_rect(canvas, side_bar_of(geometry.zero_x, middle, gain),
+                     grabbed    ? colors->selection_shine
+                     : selected ? colors->selection_background
+                                : colors->text_tertiary);
+    int knob_x = geometry.zero_x + gain * PIXELS_PER_DB - STACK_KNOB_WIDTH / 2;
+    canvas_fill_rect(
+        canvas, (Rect){knob_x, middle - STACK_KNOB_HEIGHT / 2, STACK_KNOB_WIDTH, STACK_KNOB_HEIGHT},
+        selected ? colors->selection_text : colors->text_secondary);
+    TextStyle label = {.font = editor->config.theme->fonts.small,
+                       .color = selected ? colors->text : colors->text_tertiary};
+    draw_text(
+        canvas, label,
+        (Rect){STACK_ROW_INSET + STACK_ROW_INSET / 2, top, STACK_LABEL_WIDTH, STACK_ROW_HEIGHT},
+        BAND_LABELS[band]);
+}
+
+static HintLines hint_lines(const EqualizerEditor *editor)
+{
+    if (editor->bypassed) {
+        return BYPASS_LINES;
+    }
+    return editor->editing ? EDIT_LINES : PICK_LINES;
+}
+
+static void draw_stacked_editor(const EqualizerEditor *editor, Canvas *canvas)
+{
+    const Theme *theme = editor->config.theme;
+    int width = theme->metrics.screen_width;
+    int padding = theme->metrics.padding;
+    StackGeometry geometry = stack_geometry(theme);
+    header_draw(canvas, theme, editor->screen.title);
+    TextStyle band = {.font = theme->fonts.title,
+                      .color = editor->editing ? theme->colors.selection_top : theme->colors.text};
+    TextStyle preamp = {.font = theme->fonts.small, .color = theme->colors.text_secondary};
+    draw_text(canvas, band, (Rect){padding, geometry.info_top, width - 2 * padding, INFO_HEIGHT},
+              editor->band_text);
+    draw_text(canvas, preamp,
+              (Rect){padding, geometry.info_top + INFO_HEIGHT, width - 2 * padding, LINE_HEIGHT},
+              editor->preamp_text);
+    canvas_fill_rect(canvas,
+                     (Rect){STACK_ROW_INSET, geometry.rows_top + editor->band * STACK_ROW_HEIGHT,
+                            width - 2 * STACK_ROW_INSET, STACK_ROW_HEIGHT},
+                     editor->editing ? theme->colors.selection_background
+                                     : theme->colors.header_top);
+    int rows_height = EQUALIZER_CUSTOM_BANDS * STACK_ROW_HEIGHT;
+    canvas_fill_rect(canvas, (Rect){geometry.zero_x, geometry.rows_top, 1, rows_height},
+                     theme->colors.text_tertiary);
+    for (int index = 0; index < EQUALIZER_CUSTOM_BANDS; index++) {
+        draw_stacked_slider(editor, canvas, geometry, index);
+    }
+    TextStyle hint = {.font = theme->fonts.small, .color = theme->colors.text_tertiary};
+    HintLines lines = hint_lines(editor);
+    int hint_top = geometry.rows_top + rows_height + STACK_HINT_GAP;
+    draw_centered(canvas, hint, (Rect){0, hint_top, width, LINE_HEIGHT}, i18n_text(lines.first));
+    draw_centered(canvas, hint, (Rect){0, hint_top + LINE_HEIGHT, width, LINE_HEIGHT},
+                  i18n_text(lines.second));
+}
+
+static void draw_editor(void *context, Canvas *canvas)
+{
+    const EqualizerEditor *editor = context;
+    const Theme *theme = editor->config.theme;
+    if (theme_is_portrait(theme)) {
+        draw_stacked_editor(editor, canvas);
+        return;
+    }
+    int width = theme->metrics.screen_width;
+    header_draw(canvas, theme, editor->screen.title);
+    draw_info(editor, canvas);
+    canvas_fill_rect(canvas, (Rect){COLUMN_LEFT, ZERO_Y, width - 2 * COLUMN_LEFT, 1},
+                     theme->colors.text_tertiary);
+    for (int band = 0; band < EQUALIZER_CUSTOM_BANDS; band++) {
+        draw_slider(editor, canvas, band);
+    }
+}
+
+static const SoftKeys PICK_KEYS = {{
+    [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_LEFT, STRING_COUNT},
+    [SOFT_KEY_VOLUME_UP] = {STR_KEY_RIGHT, STRING_COUNT},
+    [SOFT_KEY_PLAY] = {STR_KEY_ADJUST, STR_KEY_HOLD_ZERO},
+    [SOFT_KEY_MENU] = {STR_KEY_PLAYING, STRING_COUNT},
+    [SOFT_KEY_BACK] = {STR_KEY_BACK, STR_KEY_HOLD_HOME},
+}};
+
+static const SoftKeys EDIT_KEYS = {{
+    [SOFT_KEY_VOLUME_DOWN] = {STR_KEY_LOWER, STRING_COUNT},
+    [SOFT_KEY_VOLUME_UP] = {STR_KEY_RAISE, STRING_COUNT},
+    [SOFT_KEY_PLAY] = {STR_KEY_DONE, STR_KEY_HOLD_ZERO},
+    [SOFT_KEY_MENU] = {STR_KEY_PLAYING, STRING_COUNT},
+    [SOFT_KEY_BACK] = {STR_KEY_DONE, STR_KEY_HOLD_HOME},
+}};
+
+static const SoftKeys *editor_soft_keys(void *context)
+{
+    const EqualizerEditor *editor = context;
+    return editor->editing ? &EDIT_KEYS : &PICK_KEYS;
+}
+
+static void init_editor(EqualizerEditor *editor, EqualizerConfig config)
+{
+    *editor = (EqualizerEditor){.config = config};
+    editor->screen = (Screen){
+        .title = i18n_text(STR_SETTINGS_EQ_CUSTOM_TITLE),
+        .context = editor,
+        .enter = enter_editor,
+        .handle_key = handle_editor_key,
+        .draw = draw_editor,
+        .soft_keys = editor_soft_keys,
+    };
+}
+
+Screen *equalizer_screen_init(EqualizerScreen *equalizer, EqualizerConfig config)
+{
+    equalizer->config = config;
+    equalizer->now_ms = 0;
+    equalizer->model = (ListModel){.context = equalizer,
+                                   .count = preset_count,
+                                   .label = preset_label,
+                                   .detail = preset_mark,
+                                   .opens = preset_opens};
+    list_view_init(&equalizer->list, &equalizer->model, config.theme, 0);
+    equalizer->screen = (Screen){
+        .title = i18n_text(STR_SETTINGS_EQUALIZER),
+        .context = equalizer,
+        .enter = enter_picker,
+        .handle_key = handle_picker_key,
+        .update = update_picker,
+        .draw = draw_picker,
+    };
+    init_editor(&equalizer->editor, config);
+    return &equalizer->screen;
+}
+
+ScreenAction equalizer_screen_open(void *context)
+{
+    EqualizerScreen *equalizer = context;
+    return screen_action_push(&equalizer->screen);
+}
+
+const char *equalizer_screen_summary(const void *context)
+{
+    const EqualizerScreen *equalizer = context;
+    return equalizer_screen_preset_name(choice_of(&equalizer->config)->preset);
+}

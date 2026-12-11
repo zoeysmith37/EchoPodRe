@@ -1,0 +1,64 @@
+{
+  "character_ranges": [
+    [
+      32,
+      126
+    ],
+    [
+      8211,
+      8212
+    ],
+    [
+      8216,
+      8217
+    ],
+    [
+      8220,
+      8221
+    ],
+    [
+      8226,
+      8226
+    ],
+    [
+      8230,
+      8230
+    ],
+    [
+      8364,
+      8364
+    ],
+    [
+      8482,
+      8482
+    ],
+    [
+      8250,
+      8250
+    ],
+    [
+      9733,
+      9733
+    ],
+    [
+      10003,
+      10003
+    ]
+  ],
+  "fonts": [
+    {
+      "name": "galmuri_9",
+      "file": "galmuri/Galmuri9.ttf",
+      "size": 10,
+      "pack_faces": ["galmuri_9_latin1", "galmuri_9_cjk"],
+      "fallback": {"file": "inter/Inter-Regular.ttf", "size": 10}
+    },
+    {
+      "name": "galmuri_11",
+      "file": "galmuri/Galmuri11.ttf",
+      "size": 12,
+      "pack_faces": ["galmuri_11_latin1", "galmuri_11_cjk"],
+      "fallback": {"file": "inter/Inter-Regular.ttf", "size": 12}
+    }
+  ]
+}

@@ -1,0 +1,1230 @@
+#include "app/app.h"
+
+#include <stddef.h>
+
+#include "app_internal.h"
+#include "app_screens.h"
+#include "bluetooth_link.h"
+#include "card_files.h"
+#include "core/deadline.h"
+#include "core/i18n.h"
+#include "core/key_tracker.h"
+#include "core/low_battery.h"
+#include "core/power_policy.h"
+#include "core/string_builder.h"
+#include "cover_cache.h"
+#include "default_theme.h"
+#include "draw_profile.h"
+#include "equalizer_store.h"
+#include "favorites_store.h"
+#include "frame_overlay.h"
+#include "gfx/frame_diff.h"
+#include "gfx/strip_renderer.h"
+#include "hal/audio.h"
+#include "hal/bluetooth.h"
+#include "hal/clock.h"
+#include "hal/display.h"
+#include "hal/input.h"
+#include "hal/language.h"
+#include "hal/power.h"
+#include "library_rescan.h"
+#include "library_store.h"
+#include "music_check.h"
+#include "player.h"
+#include "screens/charge_screen.h"
+#include "settings/rocker.h"
+#include "settings_store.h"
+#include "ui/fade.h"
+#include "ui/header.h"
+#include "ui/label.h"
+#include "ui/message_screen.h"
+#include "ui/screen_stack.h"
+#include "ui/slide.h"
+#include "ui/status_bar.h"
+#include "ui/toast.h"
+
+enum {
+    STRIP_HEIGHT = 34,
+    RESCAN_PROGRESS_MS = 250,
+    BATTERY_CHECK_MS = 250,
+    CHARGE_LIT_MS = 5000,
+    IDLE_RENDER_MS = 100,
+    NUMBER_CAPACITY = 12,
+    PROGRESS_TEXT_CAPACITY = 64,
+    MESSAGE_TEXT_CAPACITY = 64,
+    WALL_CLOCK_PERIOD_MS = 60000,
+    WALL_CLOCK_KEY_MS = 1000,
+    MS_PER_SECOND = 1000,
+    SECONDS_PER_MINUTE = 60,
+    SECONDS_PER_HOUR = 3600,
+    MINUTES_PER_HOUR = 60,
+    MINUTES_PER_DAY = 1440
+};
+
+static const KeyConfig KEY_CONFIG = {
+    .timing =
+        {
+            .long_press_ms = 600,
+            .repeat_delay_ms = 400,
+            .repeat_interval_ms = 120,
+        },
+    .behaviors =
+        {
+            [KEY_VOLUME_UP] = KEY_BEHAVIOR_REPEAT,
+            [KEY_VOLUME_DOWN] = KEY_BEHAVIOR_REPEAT,
+            [KEY_PLAY] = KEY_BEHAVIOR_TAP_OR_HOLD,
+            [KEY_MENU] = KEY_BEHAVIOR_TAP_OR_HOLD,
+            [KEY_BACK] = KEY_BEHAVIOR_TAP_OR_HOLD,
+            [KEY_POWER] = KEY_BEHAVIOR_TAP_OR_HOLD,
+        },
+    .long_press_ms =
+        {
+            [KEY_VOLUME_UP] = 1000,
+            [KEY_VOLUME_DOWN] = 1000,
+            [KEY_POWER] = 1000,
+        },
+};
+
+typedef struct AppState {
+    KeyTracker keys;
+    bool rocker_swapped[KEY_COUNT];
+    Theme theme;
+    Orientation shown_orientation;
+    unsigned held_soft_keys;
+    uint32_t first_lit_ms;
+    uint8_t shown_accent;
+    FrameStats frame_stats;
+    FrameStats update_stats;
+    FrameStats draw_stats;
+    FrameStats send_stats;
+    uint32_t send_us;
+    ScreenStack stack;
+    LibraryStore library;
+    Player player;
+    SettingsStore settings;
+    EqualizerStore equalizer;
+    FavoritesStore favorites;
+    FavoritesStore recent;
+    uint32_t recent_track;
+    uint32_t wanted_mhz;
+    uint32_t clock_switches;
+    bool clock_switched;
+    bool clock_pending;
+    uint32_t clock_switched_ms;
+    uint32_t slow_us;
+    char slow_phase;
+    uint32_t phase_us;
+    uint32_t clock_refusals;
+    SpokenStore spoken;
+    CoverCache covers;
+    PowerPolicy power;
+    LowBattery low_battery;
+    uint32_t battery_check_ms;
+    bool usb_power;
+    bool rescan_requested;
+    bool music_check_requested;
+    bool light_after_frame;
+    bool frame_changed;
+    bool frame_stable;
+    bool key_activity;
+    bool idle;
+    uint32_t idle_render_ms;
+    const char *goodbye_text;
+    Toast toast;
+    BluetoothLink bluetooth;
+    uint32_t shown_refusals;
+    StatusBarState status_bar;
+    WallTime wall;
+    bool wall_known;
+    bool wall_read;
+    uint32_t wall_read_ms;
+    AppScreens screens;
+    MessageScreen notice;
+    FrameDiff frame_diff;
+    Fade splash;
+    Fade goodbye;
+    Slide slide;
+    Screen *leaving;
+    bool saying_goodbye;
+    uint32_t now_ms;
+    AppOptions options;
+    bool display_on;
+    bool powered_off;
+    bool charging;
+    uint32_t charge_lit_until_ms;
+    HalBattery charge_battery;
+} AppState;
+
+static AppState app;
+
+static const FadeTiming SPLASH_TIMING = {.fade_ms = 300, .hold_ms = 200, .rising = true};
+static const uint32_t SCREEN_ON_CLOCK_MHZ = 200;
+static const uint32_t IDLE_CLOCK_MHZ = 96;
+static const uint32_t LIGHT_RATE_HZ = 44100;
+static const uint32_t PLAYING_SWITCH_GAP_MS = 1000;
+static const FadeTiming GOODBYE_TIMING = {.fade_ms = 600, .hold_ms = 900, .rising = false};
+static const char SPLASH_TEXT[] = "EchoPod";
+static const char GOODBYE_TEXT[] = "Goodbye";
+static Color strip_pixels[HAL_DISPLAY_WIDTH * STRIP_HEIGHT];
+static uint32_t row_hashes[HAL_DISPLAY_LONG_SIDE];
+
+static Screen *top_screen(void)
+{
+    return screen_stack_top(&app.stack);
+}
+
+static const Theme *current_theme(void)
+{
+    return app.theme.metrics.screen_width > 0 ? &app.theme : &DEFAULT_THEME;
+}
+
+static Rect whole_screen(void)
+{
+    const ThemeMetrics *metrics = &current_theme()->metrics;
+    return (Rect){0, 0, metrics->screen_width, metrics->screen_height};
+}
+
+static HalDisplayRotation rotation_for(Orientation orientation)
+{
+    switch (orientation) {
+    case ORIENTATION_PORTRAIT:
+        return HAL_DISPLAY_PORTRAIT;
+    case ORIENTATION_PORTRAIT_FLIPPED:
+        return HAL_DISPLAY_PORTRAIT_FLIPPED;
+    case ORIENTATION_LANDSCAPE:
+        return HAL_DISPLAY_LANDSCAPE;
+    }
+    return HAL_DISPLAY_LANDSCAPE;
+}
+
+static void apply_orientation(void)
+{
+    Orientation orientation = app.settings.settings.orientation;
+    app.shown_orientation = orientation;
+    app.theme = default_theme_for(orientation != ORIENTATION_LANDSCAPE);
+    app.shown_accent = app.settings.settings.accent;
+    default_theme_apply_accent(&app.theme, app.shown_accent);
+    hal_display_set_rotation(rotation_for(orientation));
+    frame_diff_init(&app.frame_diff, row_hashes, app.theme.metrics.screen_height);
+}
+
+static void follow_orientation(void)
+{
+    if (app.settings.settings.accent != app.shown_accent) {
+        app.shown_accent = app.settings.settings.accent;
+        default_theme_apply_accent(&app.theme, app.shown_accent);
+    }
+    if (app.settings.settings.orientation != app.shown_orientation) {
+        apply_orientation();
+    }
+}
+
+static Key oriented_key(HalKeyTransition transition)
+{
+    if (transition.pressed) {
+        app.rocker_swapped[transition.key] = rocker_swapped_in(app.settings.settings.orientation);
+    }
+    return rocker_key(transition.key, app.rocker_swapped[transition.key]);
+}
+
+static void read_input(void)
+{
+    HalKeyTransition transition;
+    while (hal_input_next_transition(&transition)) {
+        Key key = oriented_key(transition);
+        int cell = soft_key_index(key);
+        if (cell >= 0) {
+            unsigned bit = 1u << cell;
+            app.held_soft_keys =
+                transition.pressed ? app.held_soft_keys | bit : app.held_soft_keys & ~bit;
+            app.frame_stable = false;
+        }
+        if (transition.pressed) {
+            key_tracker_key_down(&app.keys, key, transition.time_ms);
+        } else {
+            key_tracker_key_up(&app.keys, key, transition.time_ms);
+        }
+    }
+}
+
+static void use_screen_key_behaviors(void);
+
+static void end_phase(char phase)
+{
+    uint32_t now_us = hal_clock_microseconds();
+    uint32_t took_us = now_us - app.phase_us;
+    if (took_us > app.slow_us) {
+        app.slow_us = took_us;
+        app.slow_phase = phase;
+    }
+    app.phase_us = now_us;
+}
+
+static void note_recent(PlayerStatus status)
+{
+    if (!status.has_track || status.spoken || status.state != PLAYER_PLAYING ||
+        status.track == app.recent_track) {
+        return;
+    }
+    app.recent_track = status.track;
+    LibraryTrack track;
+    if (library_read_track(&app.library.library, status.track, &track)) {
+        favorites_store_note_recent(&app.recent, track.album);
+    }
+}
+
+static uint32_t playback_clock_mhz(HalAudioFormat format)
+{
+    bool light = format.codec == HAL_AUDIO_CODEC_MP3 || format.codec == HAL_AUDIO_CODEC_WAV ||
+                 (format.codec == HAL_AUDIO_CODEC_FLAC && format.sample_rate <= LIGHT_RATE_HZ);
+    if (format.codec == HAL_AUDIO_CODEC_UNKNOWN) {
+        return hal_system_clock_mhz();
+    }
+    return light ? IDLE_CLOCK_MHZ : SCREEN_ON_CLOCK_MHZ;
+}
+
+static uint32_t wanted_clock_mhz(void)
+{
+    HalAudioStatus audio = hal_audio_status();
+    if (!audio.idle) {
+        return playback_clock_mhz(audio.format);
+    }
+    return app.display_on ? SCREEN_ON_CLOCK_MHZ : IDLE_CLOCK_MHZ;
+}
+
+static void use_wanted_clock(void)
+{
+    uint32_t wanted = wanted_clock_mhz();
+    app.clock_pending = false;
+    if (hal_system_clock_mhz() == wanted) {
+        return;
+    }
+    uint32_t now_ms = hal_clock_milliseconds();
+    bool playing = !hal_audio_status().idle;
+    if (playing && app.clock_switched && now_ms - app.clock_switched_ms < PLAYING_SWITCH_GAP_MS) {
+        app.clock_pending = true;
+        return;
+    }
+    app.clock_switched = true;
+    app.clock_switched_ms = now_ms;
+    app.clock_switches++;
+    app.clock_refusals += hal_system_set_clock_mhz(wanted) ? 0 : 1;
+}
+
+AppClockReport app_clock_report(void)
+{
+    return (AppClockReport){.wanted_mhz = wanted_clock_mhz(),
+                            .switches = app.clock_switches,
+                            .refusals = app.clock_refusals};
+}
+
+static void light_after_first_frame(void)
+{
+    if (app.light_after_frame) {
+        app.light_after_frame = false;
+        hal_display_set_power(true);
+        if (app.first_lit_ms == 0) {
+            app.first_lit_ms = hal_clock_milliseconds();
+        }
+    }
+}
+
+static void set_display(bool on)
+{
+    app.display_on = on;
+    app.light_after_frame = on;
+    app.frame_stable = false;
+    if (on && app.first_lit_ms != 0) {
+        light_after_first_frame();
+    }
+    if (!on) {
+        hal_display_set_power(false);
+    }
+    use_wanted_clock();
+    if (screen_stack_depth(&app.stack) > 0) {
+        use_screen_key_behaviors();
+    }
+}
+
+static void save_settings(void)
+{
+    settings_store_capture(&app.settings, player_status(&app.player));
+    settings_store_save(&app.settings);
+    equalizer_store_save(&app.equalizer);
+}
+
+static void save_session(void)
+{
+    spoken_store_flush(&app.spoken, player_status(&app.player), hal_clock_milliseconds());
+    player_save(&app.player);
+    save_settings();
+}
+
+static void power_off_now(void)
+{
+    set_display(false);
+    app.powered_off = true;
+    hal_power_off();
+}
+
+static void light_charge_screen(uint32_t now_ms)
+{
+    app.charge_lit_until_ms = now_ms + CHARGE_LIT_MS;
+    if (!app.display_on) {
+        set_display(true);
+    }
+}
+
+static void start_charging(uint32_t now_ms)
+{
+    if (player_status(&app.player).state == PLAYER_PLAYING) {
+        player_toggle_pause(&app.player);
+    }
+    player_release_output(&app.player);
+    bluetooth_link_sleep(&app.bluetooth);
+    app.charging = true;
+    app.charge_battery = hal_power_battery();
+    light_charge_screen(now_ms);
+}
+
+static void stop_charging(uint32_t now_ms)
+{
+    app.charging = false;
+    bluetooth_link_start(&app.bluetooth, &app.toast, now_ms);
+    power_policy_wake(&app.power, now_ms);
+    if (!app.display_on) {
+        set_display(true);
+    }
+    app_show_splash();
+}
+
+static void finish_shut_down(void)
+{
+    app.saying_goodbye = false;
+    if (hal_power_battery().usb_power) {
+        start_charging(app.now_ms);
+        return;
+    }
+    power_off_now();
+}
+
+static void shut_down(const char *text)
+{
+    app.goodbye_text = text;
+    save_session();
+    power_policy_wake(&app.power, app.now_ms);
+    if (!app.display_on) {
+        app.display_on = true;
+        app.light_after_frame = true;
+        app.frame_stable = false;
+    }
+    fade_start(&app.goodbye, app.now_ms, GOODBYE_TIMING);
+    app.saying_goodbye = true;
+}
+
+static bool fade_running(void)
+{
+    return app.saying_goodbye || !fade_finished(&app.splash, app.now_ms);
+}
+
+static void drain_key_events(void)
+{
+    KeyEvent event;
+    while (key_tracker_next_event(&app.keys, &event)) {
+    }
+}
+
+static void use_screen_key_behaviors(void)
+{
+    bool hold = !app.display_on || top_screen()->hold_volume_keys;
+    KeyBehavior volume = hold ? KEY_BEHAVIOR_TAP_HOLD_REPEAT : KEY_BEHAVIOR_REPEAT;
+    key_tracker_set_behavior(&app.keys, KEY_VOLUME_UP, volume);
+    key_tracker_set_behavior(&app.keys, KEY_VOLUME_DOWN, volume);
+    bool at_once = app.display_on && top_screen()->select_on_press;
+    key_tracker_set_behavior(&app.keys, KEY_PLAY,
+                             at_once ? KEY_BEHAVIOR_PRESS : KEY_BEHAVIOR_TAP_OR_HOLD);
+}
+
+static bool opens_now_playing(KeyEvent event)
+{
+    return event.key == KEY_MENU && event.gesture == KEY_GESTURE_PRESS &&
+           player_status(&app.player).has_track && top_screen() != &app.screens.now_playing.screen;
+}
+
+static ScreenAction now_playing_action(void)
+{
+    return top_screen() == &app.screens.up_next.screen
+               ? screen_action_pop()
+               : screen_action_push(&app.screens.now_playing.screen);
+}
+
+static void start_slide(Screen *leaving, int depth_before, uint32_t now_ms)
+{
+    if (top_screen() == leaving) {
+        return;
+    }
+    bool deeper = screen_stack_depth(&app.stack) > depth_before;
+    app.leaving = leaving;
+    slide_start(&app.slide, now_ms, deeper ? SLIDE_FORWARD : SLIDE_BACK);
+}
+
+static bool slide_running(void)
+{
+    return app.slide.active && !slide_finished(&app.slide, app.now_ms);
+}
+
+static void dispatch_to_screen(KeyEvent event, uint32_t now_ms)
+{
+    Screen *screen = top_screen();
+    int depth_before = screen_stack_depth(&app.stack);
+    ScreenAction action = opens_now_playing(event)
+                              ? now_playing_action()
+                              : screen->handle_key(screen->context, event, now_ms);
+    if (screen_stack_apply(&app.stack, action, now_ms)) {
+        use_screen_key_behaviors();
+        start_slide(screen, depth_before, now_ms);
+    }
+}
+
+static bool may_show_now_playing(void)
+{
+    PlayerStatus status = player_status(&app.player);
+    Screen *top = top_screen();
+    return status.has_track && status.state == PLAYER_PLAYING &&
+           top != &app.screens.now_playing.screen && !top->stays_on_wake;
+}
+
+static void show_now_playing(uint32_t now_ms)
+{
+    if (may_show_now_playing() &&
+        screen_stack_apply(&app.stack, screen_action_push(&app.screens.now_playing.screen),
+                           now_ms)) {
+        use_screen_key_behaviors();
+    }
+}
+
+static void run_background(KeyEvent event)
+{
+    switch (now_playing_command_for(event, false)) {
+    case NOW_PLAYING_TOGGLE_PAUSE:
+        player_toggle_pause(&app.player);
+        break;
+    case NOW_PLAYING_NEXT:
+        player_skip(&app.player, 1);
+        break;
+    case NOW_PLAYING_PREVIOUS:
+        player_skip(&app.player, -1);
+        break;
+    case NOW_PLAYING_VOLUME_UP:
+        player_change_volume(&app.player, 1);
+        break;
+    case NOW_PLAYING_VOLUME_DOWN:
+        player_change_volume(&app.player, -1);
+        break;
+    default:
+        break;
+    }
+}
+
+static bool ignored_power_tap(KeyEvent event)
+{
+    return app.options.ignore_power_taps && event.key == KEY_POWER &&
+           event.gesture == KEY_GESTURE_PRESS;
+}
+
+static void dispatch_key_events(uint32_t now_ms)
+{
+    KeyEvent event;
+    while (!app.powered_off && key_tracker_next_event(&app.keys, &event)) {
+        app.key_activity = true;
+        if (ignored_power_tap(event)) {
+            continue;
+        }
+        PowerKeyOutcome outcome = power_policy_key(&app.power, event, now_ms);
+        if (outcome.shutdown) {
+            shut_down(GOODBYE_TEXT);
+        } else if (outcome.background) {
+            run_background(event);
+        } else if (!outcome.consumed) {
+            dispatch_to_screen(event, now_ms);
+        }
+    }
+}
+
+static bool battery_empty(uint32_t now_ms)
+{
+    if (!deadline_reached(now_ms, app.battery_check_ms)) {
+        return false;
+    }
+    app.battery_check_ms = now_ms + BATTERY_CHECK_MS;
+    HalBattery battery = hal_power_battery();
+    app.usb_power = battery.usb_power;
+    LowBatteryReading reading = {
+        .known = battery.known, .millivolts = battery.millivolts, .usb_power = battery.usb_power};
+    return low_battery_update(&app.low_battery, reading, now_ms);
+}
+
+static void keep_awake_while_busy(uint32_t now_ms)
+{
+    if (app.usb_power || player_status(&app.player).state == PLAYER_PLAYING) {
+        power_policy_stay_awake(&app.power, now_ms);
+    }
+}
+
+static void update_power(uint32_t now_ms)
+{
+    if (!app.saying_goodbye && battery_empty(now_ms)) {
+        shut_down(i18n_text(STR_BOOT_BATTERY_LOW));
+        return;
+    }
+    keep_awake_while_busy(now_ms);
+    if (power_policy_update(&app.power, now_ms)) {
+        shut_down(GOODBYE_TEXT);
+        return;
+    }
+    if (app.power.display_on == app.display_on) {
+        return;
+    }
+    set_display(app.power.display_on);
+    if (!app.display_on) {
+        save_settings();
+    } else {
+        show_now_playing(now_ms);
+    }
+}
+
+static void update_screen(uint32_t now_ms)
+{
+    Screen *screen = top_screen();
+    if (screen->update != NULL) {
+        screen->update(screen->context, now_ms);
+    }
+}
+
+static void draw_fade(Canvas *canvas, const Fade *fade, const char *text)
+{
+    const Theme *theme = current_theme();
+    Rect screen = whole_screen();
+    Color color =
+        color_blend(theme->colors.background, theme->colors.text, fade_alpha(fade, app.now_ms));
+    TextStyle style = {.font = theme->fonts.title, .color = color};
+    label_draw(canvas, style,
+               (Label){.area = label_centered_area(style.font, screen, text), .text = text});
+}
+
+static bool draw_running_fade(Canvas *canvas)
+{
+    if (app.saying_goodbye) {
+        draw_fade(canvas, &app.goodbye, app.goodbye_text);
+        return true;
+    }
+    if (!fade_finished(&app.splash, app.now_ms)) {
+        draw_fade(canvas, &app.splash, SPLASH_TEXT);
+        return true;
+    }
+    return false;
+}
+
+static void draw_shifted(Screen *screen, Canvas *canvas, int x, Rect area)
+{
+    Canvas shifted = canvas_shifted(canvas, x, area);
+    if (!rect_is_empty(shifted.clip)) {
+        screen->draw(screen->context, &shifted);
+    }
+}
+
+static void draw_slide(Canvas *canvas, Screen *arriving)
+{
+    const Theme *theme = current_theme();
+    Screen *leaving = app.leaving;
+    bool whole = arriving->full_screen || leaving->full_screen;
+    Rect area = whole ? whole_screen() : theme_content_area(theme);
+    int width = theme->metrics.screen_width;
+    draw_shifted(leaving, canvas, slide_leaving_x(&app.slide, app.now_ms, width), area);
+    draw_shifted(arriving, canvas, slide_arriving_x(&app.slide, app.now_ms, width), area);
+    if (!whole) {
+        bool arrived = slide_shows_arriving_title(&app.slide, app.now_ms);
+        header_draw(canvas, theme, arrived ? arriving->title : leaving->title);
+    }
+}
+
+static void draw_soft_keys(Canvas *canvas, Screen *screen)
+{
+    SoftKeys keys =
+        screen->soft_keys != NULL ? *screen->soft_keys(screen->context) : SOFT_KEYS_LIST;
+    if (keys.keys[SOFT_KEY_MENU].label == STR_KEY_PLAYING &&
+        !player_status(&app.player).has_track) {
+        keys.keys[SOFT_KEY_MENU].label = STRING_COUNT;
+    }
+    soft_keys_draw(canvas, current_theme(), &keys, app.held_soft_keys);
+}
+
+static void draw_frame(void *context, Canvas *canvas)
+{
+    const AppState *state = context;
+    if (draw_running_fade(canvas)) {
+        return;
+    }
+    Screen *screen = screen_stack_top(&state->stack);
+    if (slide_running()) {
+        draw_slide(canvas, screen);
+    } else {
+        screen->draw(screen->context, canvas);
+    }
+    if (!screen->full_screen) {
+        status_bar_draw(canvas, current_theme(), state->status_bar);
+        draw_soft_keys(canvas, screen);
+    }
+    toast_draw(&state->toast, canvas, current_theme());
+    if (state->options.show_frame_time) {
+        FrameBreakdown breakdown = {
+            .total_us = frame_stats_average_us(&state->frame_stats),
+            .update_us = frame_stats_average_us(&state->update_stats),
+            .draw_us = frame_stats_average_us(&state->draw_stats),
+            .send_us = frame_stats_average_us(&state->send_stats),
+        };
+        HalAudioStats audio = hal_audio_stats();
+        audio.slow_us = app.slow_us;
+        audio.slow_phase = app.slow_phase;
+        frame_overlay_draw(canvas, current_theme(), breakdown, audio);
+    }
+}
+
+static void write_to_display(void *context, Rect area, const Color *pixels)
+{
+    (void)context;
+    Rect changed;
+    uint32_t audio_started_us = hal_clock_microseconds();
+    hal_audio_service();
+    hal_bluetooth_service();
+    uint32_t hash_started_us = hal_clock_microseconds();
+    draw_profile_add(DRAW_PART_AUDIO, hash_started_us - audio_started_us);
+    bool any_changed = frame_diff_changed(&app.frame_diff, area, pixels, &changed);
+    app.frame_changed |= any_changed;
+    draw_profile_add(DRAW_PART_HASH, hal_clock_microseconds() - hash_started_us);
+    if (!any_changed) {
+        return;
+    }
+    const Color *first_row = pixels + (size_t)(changed.y - area.y) * (size_t)area.width;
+    uint32_t started_us = hal_clock_microseconds();
+    hal_display_write(changed.x, changed.y, changed.width, changed.height, first_row);
+    app.send_us += hal_clock_microseconds() - started_us;
+}
+
+static StatusPlayback playback_of(PlayerState state)
+{
+    switch (state) {
+    case PLAYER_PLAYING:
+        return STATUS_PLAYBACK_PLAYING;
+    case PLAYER_PAUSED:
+        return STATUS_PLAYBACK_PAUSED;
+    case PLAYER_IDLE:
+        return STATUS_PLAYBACK_NONE;
+    }
+    return STATUS_PLAYBACK_NONE;
+}
+
+static StatusBluetooth bluetooth_of(const BluetoothLink *link)
+{
+    if (!link->saved.enabled || link->dozing) {
+        return STATUS_BLUETOOTH_OFF;
+    }
+    return link->connected ? STATUS_BLUETOOTH_CONNECTED : STATUS_BLUETOOTH_ON;
+}
+
+static void follow_wall_clock(void)
+{
+    uint32_t since = app.now_ms - app.wall_read_ms;
+    bool due = since >= WALL_CLOCK_PERIOD_MS || (app.key_activity && since >= WALL_CLOCK_KEY_MS);
+    if (app.wall_read && !due) {
+        return;
+    }
+    app.wall_read = true;
+    app.wall_read_ms = app.now_ms;
+    app.wall_known = hal_wall_clock_read(&app.wall);
+}
+
+static uint32_t wall_minute_of_day(void)
+{
+    uint32_t seconds = (uint32_t)app.wall.hour * SECONDS_PER_HOUR +
+                       (uint32_t)app.wall.minute * SECONDS_PER_MINUTE + app.wall.second +
+                       (app.now_ms - app.wall_read_ms) / MS_PER_SECOND;
+    return seconds / SECONDS_PER_MINUTE % MINUTES_PER_DAY;
+}
+
+static StatusBarState current_status_bar(void)
+{
+    HalBattery battery = hal_power_battery();
+    follow_wall_clock();
+    return (StatusBarState){
+        .playback = playback_of(player_status(&app.player).state),
+        .bluetooth = bluetooth_of(&app.bluetooth),
+        .battery_known = battery.known,
+        .battery_percent = battery.percent,
+        .charging = battery.charging,
+        .volume_known = true,
+        .volume_half_db = hal_audio_volume_half_db(),
+        .clock_known = app.wall_known,
+        .clock_hour = (uint8_t)(wall_minute_of_day() / MINUTES_PER_HOUR),
+        .clock_minute = (uint8_t)(wall_minute_of_day() % MINUTES_PER_HOUR),
+    };
+}
+
+static void render(FrameDrawer drawer, bool drawer_paints_everything)
+{
+    StripRenderer renderer = {
+        .strip_pixels = strip_pixels,
+        .screen_width = current_theme()->metrics.screen_width,
+        .screen_height = current_theme()->metrics.screen_height,
+        .strip_height = STRIP_HEIGHT,
+        .background = current_theme()->colors.background,
+        .drawer_paints_everything = drawer_paints_everything,
+    };
+    FrameSink sink = {.write = write_to_display, .context = NULL};
+    strip_renderer_render(&renderer, drawer, sink);
+    hal_display_present();
+}
+
+static void render_frame(void)
+{
+    uint32_t started_us = hal_clock_microseconds();
+    app.send_us = 0;
+    app.frame_changed = false;
+    app.status_bar = current_status_bar();
+    bool screen_paints = top_screen()->paints_every_pixel && !fade_running() && !slide_running();
+    render((FrameDrawer){.draw = draw_frame, .context = &app}, screen_paints);
+    uint32_t render_us = hal_clock_microseconds() - started_us;
+    frame_stats_record(&app.send_stats, app.send_us);
+    frame_stats_record(&app.draw_stats, render_us - app.send_us);
+    draw_profile_finish_frame();
+    app.frame_stable = !app.frame_changed;
+    app.idle_render_ms = hal_clock_milliseconds() + IDLE_RENDER_MS;
+}
+
+static bool frame_needed(uint32_t now_ms)
+{
+    bool busy = app.key_activity || app.options.show_frame_time || app.light_after_frame ||
+                fade_running() || slide_running();
+    return busy || !app.frame_stable || deadline_reached(now_ms, app.idle_render_ms);
+}
+
+static void draw_notice(void *context, Canvas *canvas)
+{
+    Screen *screen = context;
+    screen->draw(screen->context, canvas);
+}
+
+static void start_playback(void)
+{
+    library_store_open(&app.library);
+    player_init(&app.player, &app.library.library);
+    settings_store_restore_playback(&app.settings, &app.player, hal_clock_microseconds());
+    player_restore(&app.player);
+    favorites_store_load(&app.favorites, &app.library.library);
+    favorites_store_load_from(&app.recent, &app.library.library, RECENT_STORE_PATH);
+    app.recent_track = UINT32_MAX;
+    spoken_store_load(&app.spoken, &app.library.library);
+    player_set_resume(&app.player, spoken_store_resume(&app.spoken));
+    cover_cache_open(&app.covers, &app.library.library);
+}
+
+static void start_hardware(uint32_t now_ms)
+{
+    power_policy_init(&app.power, settings_screen_timeout_ms(&app.settings.settings), now_ms);
+    power_policy_set_auto_off(&app.power, settings_auto_off_ms(&app.settings.settings), now_ms);
+    settings_store_apply_hardware(&app.settings.settings);
+    equalizer_store_apply(&app.equalizer);
+    set_display(true);
+}
+
+static void open_start_screen(uint32_t now_ms)
+{
+    Screen *path[START_PATH_CAPACITY];
+    int count = app_screens_start_path(&app.screens, app.settings.settings.start_screen, path);
+    for (int index = 0; index < count; index++) {
+        screen_stack_apply(&app.stack, screen_action_push(path[index]), now_ms);
+    }
+}
+
+static void start_screens(uint32_t now_ms)
+{
+    AppScreensContext context = {
+        .options = &app.options,
+        .theme = &app.theme,
+        .store = &app.library,
+        .player = &app.player,
+        .spoken = &app.spoken,
+        .settings = &app.settings,
+        .favorites = &app.favorites,
+        .recent = &app.recent,
+        .power = &app.power,
+        .toast = &app.toast,
+        .covers = &app.covers,
+        .rescan_requested = &app.rescan_requested,
+        .bluetooth = &app.bluetooth,
+        .equalizer = &app.equalizer,
+    };
+    Screen *root = app_screens_init(&app.screens, context);
+    screen_stack_init(&app.stack, root, now_ms);
+    open_start_screen(now_ms);
+    use_screen_key_behaviors();
+}
+
+static void report_card_files(CardFilesReport files, uint32_t now_ms)
+{
+    if (files.card_full) {
+        toast_show(&app.toast, i18n_text(STR_BOOT_CARD_FULL), now_ms);
+    }
+    if (files.library_created) {
+        app.rescan_requested = true;
+    } else if (music_check_firmware_is_new()) {
+        app.music_check_requested = true;
+    }
+}
+
+static void show_card_setup(void)
+{
+    app_show_notice("EchoPod", i18n_text(STR_BOOT_CARD_SETUP));
+}
+
+static void apply_language(Language language)
+{
+    const uint8_t *pack;
+    uint32_t size;
+    if (!hal_language_pack((uint32_t)language, &pack, &size) || !i18n_attach(pack, size)) {
+        i18n_detach();
+    }
+}
+
+void app_start(void)
+{
+    uint32_t now_ms = hal_clock_milliseconds();
+    apply_language(LANGUAGE_ENGLISH);
+    key_tracker_init(&app.keys, &KEY_CONFIG);
+    frame_stats_reset(&app.frame_stats);
+    frame_stats_reset(&app.update_stats);
+    frame_stats_reset(&app.draw_stats);
+    frame_stats_reset(&app.send_stats);
+    app.options = (AppOptions){.show_frame_time = false, .ignore_power_taps = false};
+    app.toast = (Toast){.visible = false};
+    app.powered_off = false;
+    app.charging = false;
+    app.frame_stable = false;
+    app.key_activity = false;
+    app.idle = false;
+    app.saying_goodbye = false;
+    app.goodbye_text = GOODBYE_TEXT;
+    low_battery_init(&app.low_battery);
+    app.battery_check_ms = now_ms;
+    app.splash = (Fade){.active = false};
+    app.now_ms = now_ms;
+    CardFilesReport files = card_files_prepare(show_card_setup);
+    settings_store_load(&app.settings);
+    apply_language(app.settings.settings.language);
+    apply_orientation();
+    equalizer_store_load(&app.equalizer);
+    start_playback();
+    start_hardware(now_ms);
+    bluetooth_link_start(&app.bluetooth, &app.toast, now_ms);
+    start_screens(now_ms);
+    report_card_files(files, now_ms);
+    if (hal_power_take_usb_start()) {
+        start_charging(now_ms);
+    }
+}
+
+static void number_text(char *text, size_t capacity, uint32_t value)
+{
+    StringBuilder builder = string_builder_make(text, capacity);
+    string_builder_append_unsigned(&builder, value);
+}
+
+static void show_rescan_progress(uint32_t files, uint32_t tracks)
+{
+    static uint32_t shown_ms;
+    uint32_t now_ms = hal_clock_milliseconds();
+    if (files > 1 && now_ms - shown_ms < RESCAN_PROGRESS_MS) {
+        return;
+    }
+    shown_ms = now_ms;
+    static char text[PROGRESS_TEXT_CAPACITY];
+    char count[NUMBER_CAPACITY];
+    number_text(count, sizeof count, tracks);
+    const char *arguments[] = {count};
+    StringBuilder builder = string_builder_make(text, sizeof text);
+    i18n_format(&builder, STR_RESCAN_TRACKS_SO_FAR, arguments, 1);
+    app_show_notice(i18n_text(STR_RESCAN_TITLE), text);
+}
+
+static void show_cover_progress(uint32_t done, uint32_t total)
+{
+    static uint32_t shown_ms;
+    uint32_t now_ms = hal_clock_milliseconds();
+    if (done > 0 && done < total && now_ms - shown_ms < RESCAN_PROGRESS_MS) {
+        return;
+    }
+    shown_ms = now_ms;
+    static char text[PROGRESS_TEXT_CAPACITY];
+    char finished[NUMBER_CAPACITY];
+    char albums[NUMBER_CAPACITY];
+    number_text(finished, sizeof finished, done);
+    number_text(albums, sizeof albums, total);
+    const char *arguments[] = {finished, albums};
+    StringBuilder builder = string_builder_make(text, sizeof text);
+    i18n_format(&builder, STR_RESCAN_ALBUMS_PROGRESS, arguments, 2);
+    app_show_notice(i18n_text(STR_RESCAN_COVERS_TITLE), text);
+}
+
+static void explain_refusals(uint32_t now_ms)
+{
+    static char text[MESSAGE_TEXT_CAPACITY];
+    uint32_t count = app.player.refusal_count;
+    bool fresh = count > app.shown_refusals;
+    app.shown_refusals = count;
+    if (fresh) {
+        player_refusal_text(app.player.refusal, text, sizeof text);
+        toast_show(&app.toast, text, now_ms);
+    }
+}
+
+static void run_rescan(void)
+{
+    app_show_notice(i18n_text(STR_RESCAN_TITLE), i18n_text(STR_RESCAN_STARTING));
+    RescanProgress progress = {show_rescan_progress, show_cover_progress};
+    RescanOutcome outcome = library_rescan_run(progress);
+    static char message[MESSAGE_TEXT_CAPACITY];
+    const char *text = library_rescan_message(outcome, message, sizeof message);
+    if (outcome.result == SCAN_OK) {
+        music_check_remember(music_check_fingerprint());
+        app_start();
+    }
+    app_wake();
+    toast_show(&app.toast, text, hal_clock_milliseconds());
+}
+
+void app_release_audio(void)
+{
+    spoken_store_flush(&app.spoken, player_status(&app.player), hal_clock_milliseconds());
+    player_release_output(&app.player);
+}
+
+void app_remember_dac_volume(uint8_t level)
+{
+    app.settings.settings.dac_volume = level;
+    settings_store_save(&app.settings);
+}
+
+void app_request_rescan(void)
+{
+    app.rescan_requested = true;
+}
+
+void app_request_rescan_if_music_changed(void)
+{
+    app.music_check_requested = true;
+}
+
+static void draw_charge(void *context, Canvas *canvas)
+{
+    (void)context;
+    charge_screen_draw(canvas, current_theme(), app.charge_battery);
+}
+
+static void follow_charge_keys(uint32_t now_ms)
+{
+    KeyEvent event;
+    while (app.charging && key_tracker_next_event(&app.keys, &event)) {
+        if (event.key == KEY_POWER && event.gesture == KEY_GESTURE_LONG_PRESS) {
+            stop_charging(now_ms);
+        } else {
+            light_charge_screen(now_ms);
+        }
+    }
+}
+
+static void charge_step(uint32_t now_ms)
+{
+    follow_charge_keys(now_ms);
+    player_flush_save(&app.player);
+    if (!app.charging) {
+        return;
+    }
+    if (deadline_reached(now_ms, app.battery_check_ms)) {
+        app.battery_check_ms = now_ms + BATTERY_CHECK_MS;
+        app.charge_battery = hal_power_battery();
+        if (!app.charge_battery.usb_power) {
+            app.charging = false;
+            power_off_now();
+            return;
+        }
+    }
+    if (app.display_on && deadline_reached(now_ms, app.charge_lit_until_ms)) {
+        set_display(false);
+    }
+    if (app.display_on) {
+        render((FrameDrawer){.draw = draw_charge, .context = NULL}, true);
+        light_after_first_frame();
+    } else {
+        use_wanted_clock();
+    }
+}
+
+void app_step(void)
+{
+    if (app.powered_off) {
+        return;
+    }
+    app.idle = false;
+    if (app.music_check_requested) {
+        app.music_check_requested = false;
+        bool changed = hal_system_restart_pending();
+        if (!changed) {
+            app_show_notice(i18n_text(STR_RESCAN_MUSIC_TITLE), i18n_text(STR_RESCAN_CHECKING));
+            changed = !music_check_unchanged() || !library_store_open(&app.library);
+        }
+        if (!changed) {
+            music_check_note_firmware();
+        }
+        app.rescan_requested |= changed;
+    }
+    if (app.rescan_requested) {
+        app.rescan_requested = false;
+        run_rescan();
+        return;
+    }
+    uint32_t started_us = hal_clock_microseconds();
+    uint32_t now_ms = hal_clock_milliseconds();
+    app.now_ms = now_ms;
+    app.phase_us = started_us;
+    hal_audio_service();
+    hal_bluetooth_service();
+    end_phase('a');
+    read_input();
+    key_tracker_update(&app.keys, now_ms);
+    if (app.charging) {
+        charge_step(now_ms);
+        return;
+    }
+    if (fade_running()) {
+        drain_key_events();
+    } else {
+        dispatch_key_events(now_ms);
+    }
+    follow_orientation();
+    end_phase('k');
+    if (app.saying_goodbye && fade_finished(&app.goodbye, now_ms)) {
+        finish_shut_down();
+    }
+    if (!app.powered_off) {
+        player_update(&app.player, now_ms);
+        end_phase('p');
+        bluetooth_link_step(&app.bluetooth, &app.player, now_ms);
+        end_phase('b');
+        spoken_store_follow(&app.spoken, player_status(&app.player), now_ms);
+        note_recent(player_status(&app.player));
+        explain_refusals(now_ms);
+        update_power(now_ms);
+    }
+    if (app.powered_off) {
+        return;
+    }
+    uint32_t wanted_mhz = wanted_clock_mhz();
+    if (!app.display_on || app.clock_pending || wanted_mhz != app.wanted_mhz) {
+        use_wanted_clock();
+    }
+    app.wanted_mhz = wanted_mhz;
+    toast_update(&app.toast, now_ms);
+    end_phase('o');
+    update_screen(now_ms);
+    end_phase('u');
+    frame_stats_record(&app.update_stats, hal_clock_microseconds() - started_us);
+    if (app.display_on && frame_needed(now_ms)) {
+        render_frame();
+        end_phase('r');
+        light_after_first_frame();
+    } else {
+        app.idle = app.display_on;
+    }
+    app.key_activity = false;
+    player_flush_save(&app.player);
+    frame_stats_record(&app.frame_stats, hal_clock_microseconds() - started_us);
+}
+
+bool app_idle(void)
+{
+    return app.idle;
+}
+
+bool app_charging(void)
+{
+    return app.charging;
+}
+
+void app_show_notice(const char *title, const char *message)
+{
+    MessageConfig config = {.title = title, .message = message, .theme = current_theme()};
+    Screen *screen = message_screen_init(&app.notice, config);
+    if (!app.display_on) {
+        set_display(true);
+    }
+    render((FrameDrawer){.draw = draw_notice, .context = screen}, false);
+    light_after_first_frame();
+}
+
+uint32_t app_start_time_ms(void)
+{
+    return app.first_lit_ms;
+}
+
+void app_show_splash(void)
+{
+    app.now_ms = hal_clock_milliseconds();
+    fade_start(&app.splash, app.now_ms, SPLASH_TIMING);
+}
+
+void app_wake(void)
+{
+    uint32_t now_ms = hal_clock_milliseconds();
+    power_policy_wake(&app.power, now_ms);
+    if (app.charging) {
+        light_charge_screen(now_ms);
+    }
+}
+
+const FrameStats *app_frame_stats(void)
+{
+    return &app.frame_stats;
+}
+
+const char *app_screen_title(void)
+{
+    return top_screen()->title;
+}
+
+int app_screen_depth(void)
+{
+    return screen_stack_depth(&app.stack);
+}
+
+void app_stop(void)
+{
+    if (!app.powered_off) {
+        save_session();
+    }
+}
+
+PlayerStatus app_player_status(void)
+{
+    return player_status(&app.player);
+}
+
+const char *app_toast_text(void)
+{
+    return app.toast.visible ? app.toast.text : NULL;
+}
+
+const char *app_diagnostics_value(int index)
+{
+    const MenuItem *item = &app.screens.diagnostics_items[index];
+    return item->value != NULL ? item->value(item->context) : NULL;
+}

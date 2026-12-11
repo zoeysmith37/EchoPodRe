@@ -1,0 +1,10 @@
+build/
+external/
+.cache/
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+log/
+assets/fonts/noto-cjk/*.otf
+assets/fonts/galmuri-cjk/*.ttf

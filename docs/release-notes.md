@@ -1,0 +1,231 @@
+# EchoPodRe release notes
+
+EchoPodRe is a fork of EchoPod. Its own releases are listed first; EchoPod's notes follow from 0.9.1 down.
+
+## EchoPodRe 1.0.0
+
+Built on EchoPod 0.9.1. Tested on one Echo Mini 8 GB, mostly over Bluetooth.
+
+### New
+
+- **RECHO-style look** with an accent colour setting, a pixel font for Chinese, Japanese and Korean, a clock and volume in the title bar, and a highlight on pressed keys.
+- **ReplayGain**, track or album, from the file's tags. Settings → ReplayGain.
+- **Recently Played** in Music: the last 20 albums, newest first.
+- **Now Playing Options**: hold ≡ for Shuffle, Repeat, Visualiser and Equaliser.
+- **Spectrum visualiser** on Now Playing, and a drawn placeholder for albums without art.
+- **Endless shuffle**, and the format line (codec, bit depth, sample rate, bitrate) shows straight after a cold start.
+
+### Battery
+
+- The display panel goes to sleep with the screen off, which also stops bright covers leaving a faint ghost.
+- MP3, WAV and FLAC up to 44.1 kHz play with the chip at 96 MHz; everything else keeps 200 MHz.
+- The second core rests between blocks, and runs at full speed only above 44.1 kHz.
+- The visualiser and clock no longer redraw with the screen off.
+
+### Playback
+
+- No crunch on manual skips, sample-rate changes or pausing; the volume fades in 1 dB steps.
+- No short repeats on hi-res FLAC: missed DMA laps are counted, and the audio stays fed during card writes and screen updates.
+- No freeze when skipping between a hi-res FLAC and a lighter track.
+- The equaliser leaves headroom from the ReplayGain peak, so boosts get louder instead of muddier.
+- The boot volume over Bluetooth is right.
+
+### Bluetooth
+
+- The player waits for paired headphones to connect to it, and adopts headphones that connected themselves. It no longer tries to reconnect on its own.
+- Steadier power-up and fewer stuck "Connecting" states.
+
+### Power and screens
+
+- Hold Power for 1 s to turn off. The goodbye stays on screen long enough to read, even when turning off from a dark screen.
+- The first light after power-on fades in over half a second; waking from a locked screen is quick.
+- After an update installs, a key press turns the player off so it starts on the new firmware.
+- Hold Power for 2 s to turn off from the crash screen.
+
+### Removed
+
+- Languages other than English and Japanese, portrait orientation, the DAC filter choice, AutoEQ files and the sleep timer.
+
+### When you update
+
+- Your library, favourites, settings and Bluetooth headphones stay. A language other than English or Japanese falls back to English.
+- Delete `HIFIEC90.IMG` from the player once it has installed, or it installs again.
+
+## 0.9.1
+
+Most of this comes from a comparison with FiiO's 4.0.0 firmware that velppa's Claude Code made (issue 12). Tested on the one Echo Mini 8 GB.
+
+### New
+
+- **Settings → Filter and Balance.** Filter has five options, 1 to 5, that write FiiO's five DAC filter values; the names aren't known, so they're numbered. Balance runs from L12 to R12 and turns the louder side down by one dB a step (the step size is a guess, not FiiO's). Both are saved and apply at once.
+
+### Fixed
+
+- **The quietest volume steps are quieter.** Step 1 starts at FiiO's quietest level and the first three steps rise smoothly from it. Before, step 1 was about −60 dB, which was loud with sensitive in-ear monitors.
+- **Bluetooth has its own volume curve**, 6.5 dB quieter than wired, as in FiiO's firmware.
+- **The screen type is read from the panel** (READ ID) instead of assumed, so a unit with the other panel gets its own start-up sequence. Tested only on a panel that uses the one EchoPod already used.
+- **The headphone-jack detect pins get their pull settings at start-up**, as in FiiO's firmware, not only when audio goes to Bluetooth.
+- **Turning off while music plays powers the DAC down first**, which should avoid a pop.
+- **The updater also installs `ECHOMINI.IMG`**, checked before `HIFIEC00.IMG` to `HIFIEC97.IMG`.
+- **The second firmware slot is found by its header** when it isn't where EchoPod assumed it, so internal-storage writes are fenced to the real slots. On the tested unit nothing changes.
+
+### When you update
+
+- Your library, settings, equalizer, orientation, language and Bluetooth headphones stay as they are.
+- The settings file gains a filter and balance byte. Going back to 0.9.0 or earlier makes that older firmware ignore the file and start from default settings.
+- Delete the update file from the player once it has installed, or it installs again.
+
+## 0.9.0
+
+### New
+
+- **Languages.** Settings → Language: English, Simplified Chinese, Japanese, Korean, German, French, Spanish, Italian, Portuguese, Dutch, Swedish, Danish, Norwegian and Finnish. The choice is saved and applies after you restart the player (the toast says so). Menus, settings, the equalizer, Bluetooth, USB, the updater and the diagnostics all follow it. The English text is no longer part of the firmware's code: every language, English included, is a small pack stored in the image and read when the player starts, which also leaves more free room for code than before.
+- The translations were written by Claude and no native speaker has reviewed them; the Chinese starts from chuqiao's translation (pull request 11). Some long texts may wrap or be cut on the small screen. Corrections are welcome as changes to `assets/lang/<code>.txt`.
+
+### Fixed
+
+- **Cyrillic, Greek, Polish, Czech, Turkish, Romanian and Vietnamese letters in track, artist and album names show instead of `?`** (reported by Katsuki, issue 7). Latin Extended-A letters, Greek, Cyrillic and the Vietnamese letters are now in the fonts the player reads on demand.
+- A long text that doesn't fit its box is no longer cut in the middle of a character.
+
+### When you update
+
+- Your library, settings, equalizer, orientation and Bluetooth headphones stay as they are. The language starts on English.
+- The settings file gains a language byte. Going back to 0.8.1 or earlier makes that older firmware ignore the file and start from default settings.
+- The Battery low notice shown before the player's storage starts, and the panic screen, stay in English.
+
+## 0.8.1
+
+### Fixed
+
+- **176.4 kHz plays at the right speed.** It ran 0.28 % slow (about 5 cents flat) because of a clock setting inherited from FiiO's firmware; it now uses the same clock as 44.1 and 88.2 kHz. Found and measured by guiral lacotte, who is building another firmware for the Echo Mini.
+
+### Changed
+
+- **A steadier 200 MHz clock.** The main PLL ran its oscillator at the very bottom of its range; it now runs mid-range and gives the same 200 MHz.
+- **Quicker menus.** Home, Settings and choice lists act when you press Play, not when you let go. Holding Play on a song or an album still opens its menu.
+- **Less work when nothing moves.** A screen that is not changing is no longer redrawn, and the player sleeps between key presses, which should help the battery a little (not measured yet).
+- **Pause and skip respond sooner**, because the resume file is written after the screen is drawn.
+- **Albums, Favorites and Cover Flow open and scroll with fewer reads from the card.**
+- The splash is shorter, 0.5 s instead of 1.1 s.
+
+### When you update
+
+- Your library, settings, equalizer, orientation and Bluetooth headphones stay as they are.
+
+## 0.8.0
+
+### New
+
+- **Portrait mode.** Settings → Orientation → Portrait or Portrait, flipped turns the screen upright straight away, and the player starts that way next time. Home shows the album art under the menu, Now Playing puts the cover above the track, Cover Flow scrolls albums from top to bottom, the Custom EQ shows its seven bands as rows, and lists show 11 rows. The volume rocker turns with the screen, so the button on top moves up through lists; in Portrait (not flipped) it also turns the volume down.
+
+### When you update
+
+- Your library, settings, equalizer and Bluetooth headphones stay as they are. Orientation starts on Landscape.
+
+## 0.7.1
+
+### Fixed
+
+- **The first start with a FAT32 card no longer looks frozen.** With a FAT32 microSD card full of music, the first start after installing could stay on a black screen for minutes while the player set up its files on the card, so it looked like it wouldn't boot. It now finds the free space on the card in one pass instead of one pass per file, and shows "Setting up the card..." while it works. exFAT cards weren't affected.
+
+## 0.7.0
+
+### New
+
+- **Equalizer.** Settings → Equalizer, or hold ≡ on Now Playing. It has the presets from FiiO's firmware (Retro, Bass, Heavy, Pop, Jazz, Unique) and a 7-band Custom EQ (63 Hz to 16 kHz, ±12 dB): Vol± pick a band, ▶ grabs it and Vol± set its level. You hear each preset as you scroll to it, and the player remembers the last one you used. Boosts lower the overall level a little so loud music doesn't distort. The equalizer works for tracks up to 96 kHz, and through Bluetooth; it is off for 176.4 and 192 kHz tracks and in USB DAC mode. For FLAC and ALAC it runs on the second core, which then runs at full speed, so the screen stays smooth on hi-res tracks; that uses a little more battery while the equalizer is on.
+- **ALAC (Apple Lossless) plays.** `.m4a` files in Apple Lossless now play, at 16, 20 or 24 bits, mono or stereo, at the same rates as FLAC (44.1 to 192 kHz), with seeking and gapless playback. Now Playing shows ALAC with the bit depth and rate.
+- **AAC plays.** `.m4a` files in AAC (the kind iTunes and most phones make) now play, mono or stereo, with seeking and gapless playback (the encoder's lead-in is trimmed). Now Playing shows AAC with the bitrate. HE-AAC files (often used for podcasts and radio) still say they aren't supported. AAC and Opus run the second core at full speed, so they may use a little more battery than FLAC or MP3.
+- **Opus plays.** `.opus` files now show up in the library (with their tags and length) and play, mono or stereo, with seeking that lands on the exact spot and gapless playback. Now Playing shows Opus with the bitrate. Rescan the library (Settings → Rescan library) or run echo-sync again to see Opus files you already have.
+
+### Faster
+
+- **Hi-res playback takes half as much of the main processor.** Audio now reaches the output in batches, with a shortcut for the normal volume path: a 96 kHz 24-bit FLAC went from 61 % to 29 % of the main processor, which leaves more time for the screen and the buttons.
+
+## 0.6.0
+
+### New
+
+- **Albums stay together when some tracks feature another artist.** When files have no album-artist tag, a track by "The Weeknd & Justice" used to split off from the rest of "Hurry Up Tomorrow" by The Weeknd. Tracks without that tag that share a folder and album name are now one album, under the artist most of them share. Rescan the library (Settings → Rescan library) or run echo-sync again to see it.
+- **Random album.** Cover Flow starts with a Random album tile (a shuffle mark as its cover), just before the first album. Press Play on it to hear a random album from its first track, in order.
+
+### Fixed
+
+- **Bluetooth connects within seconds.** "Connecting…" could last 20–30 seconds after the headphones had already announced the connection. The player now asks the Bluetooth module for its status every second while connecting, as stock does, so "Connected" shows within about a second of the link coming up, whether the player or the headphones started it.
+- **Headphones put in pairing mode are found.** Headphones the player already knew didn't show up when put in pairing mode while it was searching, until Bluetooth was turned off and on. Like stock, a search that follows a connection attempt now restarts the module first (half a second, still shown as Searching…). Remembered headphones a search finds connect straight away; after Pair new device or a disconnect, their row shows "Nearby" instead. Devices found stay listed between searches.
+- **Play no longer pauses again on Bluetooth.** A late "paused" report from the headphones could pause playback right after Play was pressed. Reports are now ignored for 3 seconds after Play or Pause on the player, and a pause the headphones cause shows "Paused by <name>".
+- **Diagnostics → Bluetooth** keeps the last 12 module messages over two lines, with the commands the player sent and the seconds between them, and keeps them when Bluetooth is turned off and on.
+
+## 0.5.0
+
+### New
+
+- **Bluetooth headphones.** Settings → Bluetooth turns Bluetooth on, pairs headphones (Pair new device) and lists up to six you've used, most recent first. With Bluetooth on, the player connects to your last headphones by itself at start-up and when they come back, and resets and retries a connection that stalls. Press Play on the connected headphones to disconnect them, on others to switch. Music goes to the headphones whenever nothing is in either jack; their pause, play, next, previous and in-ear detection work, and a dropped connection pauses playback. A Bluetooth mark next to the play icon shows Bluetooth on (dim) or connected (bright). With nothing connected for 5 minutes, Bluetooth switches itself off until you open its screen or restart. Tested on the player with OnePlus Buds 3.
+- **Charge screen.** Switching off with a cable plugged in, or plugging a charger into a switched-off player, now shows the battery level and "Charging" or "Charged" (the screen goes dark after 5 seconds; any button lights it). Hold Power to turn the player on, or unplug to switch it off.
+
+### Fixed
+
+- **Switching off on a cable.** Holding Power with a charger or computer plugged in left the screen black and the player unresponsive until the reset button: the cable kept it powered. It now shows the charge screen.
+- **Battery percent** ([#4](https://github.com/BasilSkyWalk/echopod/issues/4)). The level dropped a few points whenever playback or the screen briefly loaded the battery, and could show 98 % on the charger when the battery held less, which then looked like drain while off. It now averages about a minute of readings, never shows more than 99 % while charging, and settles to the true level within a minute of unplugging.
+- **Start-up.** The screen stays dark until EchoPod's first frame, so the panel's noise no longer flashes in the corner.
+- **Dark screen during USB.** A message shown with the screen off (such as "Computer found") could stay almost black for the whole USB session; it now lights fully.
+
+### Known limits
+
+- To switch from Bluetooth to wired headphones, pause, plug them in and press Play: while music goes to Bluetooth the player can't read the jack.
+
+## 0.4.0
+
+### New
+
+- **Chinese, Japanese and Korean names.** Song, artist and album names in Korean, Simplified Chinese and Japanese no longer show as `?`: the player now has the 2,350 common Hangul syllables, the 6,763 hanzi of GB 2312, the kanji of JIS X 0208, kana and CJK punctuation, at both text sizes (Noto Sans CJK SC). The characters are stored in the firmware image and read as a screen needs them. Traditional-only Chinese characters, emoji and other scripts still show as `?`.
+
+### Changed
+
+- **Accented letters** (é, ü, ñ…) are now read the same way instead of being built into the firmware's code. They look exactly as before, and the space they free leaves room for future features.
+
+## 0.3.0
+
+### Fixed
+
+- **Going back to FiiO's firmware 4.0.0.** EchoPod refused FiiO's newest 8 GB firmware (`HIFIEC40.IMG`) as "isn't a valid image for this player": it told the 8 GB and 512 MB models apart by a size field that FiiO changed in 4.0.0. It now looks for the update file name each FiiO image is built to look for (`HIFIECnn.IMG` on the 8 GB model, `MINIVnnn.IMG` on the 512 MB one), checked against FiiO's 3.7.0 to 4.0.0 images, and still refuses the 512 MB model's firmware. Tested on the player: 0.3.0 installed FiiO 4.0.0, and FiiO 4.0.0 installed 0.3.0 again. On 0.2.0, install FiiO 3.9.0 first and update to 4.0.0 from there.
+- **USB DAC plays on more computers and phones.** Android always picked 96 kHz, and some computers pick 88.2 or 96 kHz too, but this chip can't take packets that large, so those hosts showed the format and played nothing. DAC mode now offers 44.1 and 48 kHz (16 or 24-bit), and no longer depends on the order in which the computer sets the format and the rate. All four formats played on the player from Windows 11, and it played from an Android phone; Linux hasn't been tried yet. If you set your computer to 88.2 or 96 kHz before, pick 48 kHz.
+- **Gapless MP3.** MP3s made with LAME or ffmpeg now play without a gap between tracks: the player reads the encoder delay and padding from the file's LAME tag and drops the silence the encoder added at each end.
+
+### Faster
+
+- **Rescans keep the covers.** A rescan no longer decodes every album's picture again: covers whose art is unchanged are kept, and only new albums and changed art are decoded (about half a second each). The first rescan after updating still decodes them all, once. The covers file now has room for 2,673 albums instead of 2,674.
+- **echo-sync's covers are kept too.** echo-sync now writes `covers.bin` in the player's layout with the same art stamps, so when the player does rescan (say after you add an album), it keeps the covers the computer made and decodes only what's new. Download echo-sync again to get this.
+- JPEG covers decode slightly faster (about 5–8 % on a PC).
+
+## 0.2.0
+
+### New
+
+- **Audiobooks and podcasts.** Put books in an `Audiobooks` folder and shows in a `Podcasts` folder at the top of the card. Home gets an Audiobooks and a Podcasts shelf. Each book and episode remembers where it stopped, books always play in order (even with shuffle on), and holding vol± jumps 30 s forward or 15 s back instead of skipping. Books and episodes stay out of Music: they never show up in Cover Flow, Albums, Artists, Genres, Songs or shuffle.
+- **USB DAC mode.** Settings → USB mode → DAC turns the player into a USB sound card (USB Audio Class 1.0, 16 or 24-bit up to 96 kHz). It has its own volume, remembered between sessions (vol± changes it, hold to repeat), and the screen shows the format and volume.
+- **echo-sync: build the library on a computer.** One file for Windows, macOS (Apple silicon) or Linux, nothing to install. It reads the music on the player's card (in Storage mode or a card reader) and writes the library, covers and scan fingerprint, so the player starts without scanning. 1,563 tracks take about 2 minutes. See "Build the library on a computer" in `docs/user-guide.md`.
+
+### Faster
+
+- **USB storage reads:** about 3.9 MB/s instead of 1.3 MB/s on Windows (one multi-block card read per request).
+- **Library rebuild on the player:** writes of whole sectors go to the card in one command without reading them first, folder listings are read 4 KB at a time, and opening the tracks of one album no longer walks the card from the top for each one. A 1,563-track, 144-album card now rebuilds in about 1 minute 45 seconds, covers included; the faster file lookups alone took its track scan from 61 s to 19 s.
+- **echo-sync** skips embedded pictures and padding when it reads tags: 2 minutes instead of 22 for the same card.
+
+### Fixed
+
+- Settings → Brightness: every level now changes the backlight, from dimmest at 1 to full at 10.
+- Settings → Output explains what it does: both jacks are driven by the same DACs, so it picks the volume table, and Auto shows the plugged jack.
+- Favorites no longer makes the music repeat a beat while the list opens.
+- Sound comes back after using USB, without a restart.
+- The battery level no longer drops by about 10 % when the charger is plugged in, and doesn't jump when it's unplugged.
+- After echo-sync, the player no longer rescans exFAT cards: both sides now compare file times in UTC.
+
+### Good to know when updating
+
+- **The library format changed (version 3).** After updating, the player rebuilds its library once, even if the music didn't change. echo-sync files from before 0.2.0 write the old format: download echo-sync again.
+- **Rescan timings.** Each rebuild saves where its time went to `/.echo/rescan_times.bin` on the card. If a rebuild seems slow, send that file with your report.
+- Everything else that's missing or unproven is in `docs/known-issues.md`.
+
+## 0.1.0
+
+The first public build: FLAC, MP3 and WAV playback, library and covers built on the player, Cover Flow, browsing, playlists, favorites, resume, USB storage, and updates (and the way back to FiiO's firmware) from a file copy.
